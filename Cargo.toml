@@ -174,7 +174,7 @@ hdrhistogram = { version = "=7.5.4", default-features = false }
 
 pandoc_ast = "0.8"
 
-comfy-table = { version = "7.2", default-features = false }
+comfy-table = { version = "8.0", default-features = false }
 
 num_cpus = "1.16"
 num-traits = "0.2.19"
