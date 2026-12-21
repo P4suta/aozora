@@ -17,15 +17,16 @@ esac
 
 failures=()
 
-if ! command -v clang >/dev/null 2>&1; then
+clang_bin=${CLANG_PATH:-clang}
+if ! command -v "${clang_bin}" >/dev/null 2>&1; then
 	failures+=("clang is not available")
 else
-	if ! resource_dir=$(clang -print-resource-dir 2>/dev/null); then
+	if ! resource_dir=$("${clang_bin}" -print-resource-dir 2>/dev/null); then
 		failures+=("clang cannot report its resource directory")
 	elif [[ -z ${resource_dir} || ! -r "${resource_dir}/include/stdbool.h" ]]; then
 		failures+=("clang resource headers are incomplete")
 	elif ! printf '#include <stdbool.h>\n_Bool aozora_bindgen_probe;\n' |
-		clang -fsyntax-only -x c - >/dev/null 2>&1; then
+		"${clang_bin}" -fsyntax-only -x c - >/dev/null 2>&1; then
 		failures+=("clang cannot preprocess the standard C headers required by bindgen")
 	fi
 fi
