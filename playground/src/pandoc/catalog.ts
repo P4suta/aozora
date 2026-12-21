@@ -1,3 +1,5 @@
+import { picker } from './menu';
+
 export const writers = new Map([
   ['docx', 'docx'],
   ['odt', 'odt'],
@@ -63,16 +65,7 @@ export const writers = new Map([
 ]);
 
 export function pandocCommands(loaded: boolean) {
-  if (!loaded)
-    return [
-      {
-        id: 'aozora.pandoc.choose',
-        label: {
-          en: 'Load Pandoc 3.15 (pandoc.wasm)',
-          ja: 'Pandoc 3.15（pandoc.wasm）を読み込む',
-        },
-      },
-    ];
+  if (!loaded) return [picker];
   return [
     {
       id: 'aozora.pandoc.unload',

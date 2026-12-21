@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
 import { pandocCommands, writers } from './catalog';
+import { availableWriters } from './menu';
+
+it('keeps the Pandoc picker available without loading writers', () => {
+  expect(availableWriters()).toEqual(pandocCommands(false));
+});
 
 it('offers only local document writers after verification', () => {
   expect(pandocCommands(false).map(({ id }) => id)).toEqual([

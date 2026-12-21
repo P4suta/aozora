@@ -1,15 +1,6 @@
 import { pandocCommands, writers } from './catalog';
 
-export let session: ReturnType<typeof connect> | undefined;
-
-export function selectSession(next?: ReturnType<typeof connect>) {
-  session?.close();
-  session = next;
-}
-
-export function availableWriters() {
-  return pandocCommands(Boolean(session && !session.closed()));
-}
+export { availableWriters, selectSession, session } from './menu';
 
 export interface WriterRequest {
   module: WebAssembly.Module;
@@ -35,6 +26,8 @@ export function connect(worker: Channel, module: WebAssembly.Module) {
   worker.addEventListener('error', close);
   worker.addEventListener('messageerror', close);
   return {
+    commands: () => pandocCommands(true),
+    extension: (name: string) => writers.get(name),
     busy: () => Boolean(complete),
     closed: () => closed,
     close,
