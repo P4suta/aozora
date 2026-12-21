@@ -6,6 +6,13 @@ import type { Locale } from './types';
 const locales = ['ja', 'en'] as const satisfies readonly Locale[];
 const placeholderPattern = /\{(\w+)\}/g;
 
+it('labels the touch toolbar toggle', () => {
+  expect(message('en', 'hideTools')).toBe('Hide tools');
+  expect(message('ja', 'hideTools')).toBe('ツールを隠す');
+  expect(message('en', 'showTools')).toBe('Show tools');
+  expect(message('ja', 'showTools')).toBe('ツールを表示');
+});
+
 it('labels spoken preview actions and discloses local speech', () => {
   expect(message('en', 'readAloud')).toBe('Read aloud');
   expect(message('ja', 'stopReading')).toBe('読み上げを停止');

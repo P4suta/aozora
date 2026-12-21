@@ -32,6 +32,8 @@ const ja = {
   editorInitializationHint:
     'エディタの読み込みに失敗しました。ネットワーク接続を確認して、再試行してください。',
   guide: 'ガイド',
+  hideTools: 'ツールを隠す',
+  showTools: 'ツールを表示',
   initializationFailed: 'WebAssembly の初期化に失敗しました。',
   initializationHint:
     'ブラウザの WebAssembly または Content Security Policy の設定を確認して、再試行してください。',
@@ -110,6 +112,8 @@ const en: Record<MessageKey, string> = {
   editorInitializationHint:
     'The editor could not be loaded. Check your network connection, then retry.',
   guide: 'Guide',
+  hideTools: 'Hide tools',
+  showTools: 'Show tools',
   initializationFailed: 'WebAssembly failed to initialize.',
   initializationHint:
     'Check your browser WebAssembly and Content Security Policy settings, then retry.',

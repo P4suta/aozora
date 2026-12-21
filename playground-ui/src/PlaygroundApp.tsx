@@ -23,6 +23,8 @@ import { FileTrigger } from '@react-spectrum/s2/FileTrigger';
 import { InlineAlert } from '@react-spectrum/s2/InlineAlert';
 import AlertDiamond from '@react-spectrum/s2/icons/AlertDiamond';
 import AlertTriangle from '@react-spectrum/s2/icons/AlertTriangle';
+import ChevronDown from '@react-spectrum/s2/icons/ChevronDown';
+import ChevronUp from '@react-spectrum/s2/icons/ChevronUp';
 import Code from '@react-spectrum/s2/icons/Code';
 import HelpCircle from '@react-spectrum/s2/icons/HelpCircle';
 import InfoCircle from '@react-spectrum/s2/icons/InfoCircle';
@@ -1291,6 +1293,9 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   const [pendingJump, setPendingJump] = useState<TextRange | null>(null);
   const [pendingCommand, setPendingCommand] = useState<string | null>(null);
   const isMobile = useMedia('(max-width: 767px)');
+  const coarse = useMedia('(pointer: coarse)');
+  const touch = isMobile && coarse;
+  const [toolsOpen, setToolsOpen] = useState(true);
   const isCompact = useMedia('(max-width: 1100px)');
   const colorScheme = useEffectiveColorScheme(preferences.colorScheme);
   const revisionRef = useRef(0);
@@ -1724,7 +1729,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
       aria-label={message(locale, 'more')}
       id="playground-overflow-trigger"
       onAction={menuAction}
-      size="M"
+      size={touch ? 'L' : 'M'}
     >
       <MenuItem id="sample:new-document">
         <TextIcon />
@@ -1880,16 +1885,19 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   } else if (isMobile) {
     workspace = (
       <div className={paneStyle}>
-        <div className={mobileToolsStyle}>
+        <div
+          className={touch && !toolsOpen ? hiddenPaneStyle : mobileToolsStyle}
+          id="playground-mobile-tools"
+        >
           <ActionButton
             id="playground-mobile-outline-trigger"
             isDisabled={displayInitialization !== 'ready'}
             onPress={() =>
               openDialog('outline', 'playground-mobile-outline-trigger')
             }
-            size="S"
+            size={touch ? 'L' : 'S'}
           >
-            <ViewList />
+            {!touch && <ViewList />}
             <ActionButtonText>{message(locale, 'outline')}</ActionButtonText>
           </ActionButton>
           <ActionButton
@@ -1898,9 +1906,9 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
             onPress={() =>
               openDialog('diagnostics', 'playground-mobile-diagnostics-trigger')
             }
-            size="S"
+            size={touch ? 'L' : 'S'}
           >
-            <InfoCircle />
+            {!touch && <InfoCircle />}
             <ActionButtonText>
               {`${message(locale, 'diagnostics')} (${analysis.diagnostics.length})`}
             </ActionButtonText>
@@ -2004,6 +2012,20 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           )}
         </div>
         <div className={headerActionsStyle}>
+          {touch && (
+            <ActionButton
+              aria-controls="playground-mobile-tools"
+              aria-expanded={toolsOpen}
+              aria-label={message(
+                locale,
+                toolsOpen ? 'hideTools' : 'showTools',
+              )}
+              onPress={() => setToolsOpen(!toolsOpen)}
+              size="L"
+            >
+              {toolsOpen ? <ChevronUp /> : <ChevronDown />}
+            </ActionButton>
+          )}
           {isCompact ? (
             headerMenu
           ) : (

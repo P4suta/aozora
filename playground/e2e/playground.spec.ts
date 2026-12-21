@@ -99,6 +99,62 @@ test.describe('desktop authoring workspace', () => {
     expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
   });
 
+  test('reads ruby locally until an edit', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+        value: class {
+          constructor(readonly text: string) {}
+        },
+      });
+      Object.defineProperty(window, 'speechSynthesis', {
+        value: Object.assign(new EventTarget(), {
+          getVoices: () => [
+            { lang: 'ja-JP', localService: false },
+            { lang: 'ja-JP', localService: true },
+          ],
+          speak: ({ text, voice }: SpeechSynthesisUtterance) => {
+            document.title = voice?.localService ? text : 'remote';
+          },
+          cancel: () => Object.assign(document, { title: 'stopped' }),
+        }),
+      });
+    });
+    await page.reload();
+    await replaceEditor(page, '青空《あおぞら》');
+    const preview = page.locator('main').getByRole('document');
+    await expect(preview.locator('rt')).toHaveText('あおぞら');
+    await expect(preview).toHaveAttribute('lang', 'ja');
+    await expect(preview).toHaveAttribute('tabindex', '0');
+    await page.getByRole('button', { name: 'Read aloud' }).click();
+    await expect(page).toHaveTitle('あおぞら');
+    await expect(page.getByLabel('Stop reading')).toBeVisible();
+    await replaceEditor(page, '変更');
+    await expect(page).toHaveTitle('stopped');
+  });
+
+  test('opens a chapter in web style', async ({ page }) => {
+    await replaceEditor(page, 'local draft');
+    await page.getByRole('button', { name: 'Sample' }).click();
+    await page.getByRole('option', { name: 'Open Aozora ZIP' }).click();
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'bad.zip',
+      mimeType: 'application/zip',
+      buffer: Buffer.from('bad zip'),
+    });
+    await expect(page.getByRole('alert')).toContainText('text file');
+    await page.getByRole('button', { name: /Open sample/ }).click();
+    await expect(page.locator('.cm-content')).toContainText('罪と罰');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: /Preview style/ }).click();
+    await page.getByRole('option', { name: 'Modern web' }).click();
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    await settings.getByRole('button', { name: 'Dismiss' }).click();
+    const output = page.locator('.aozora-notation');
+    await expect(output).toHaveCSS('max-inline-size', '672px');
+    await page.getByRole('tab', { name: 'Document 1' }).click();
+    await expect(page.locator('.cm-content')).toContainText('local draft');
+  });
+
   test('follows long text in both writing directions', async ({ page }) => {
     await replaceEditor(page, '本を読む。\n'.repeat(150));
     const preview = page.locator('.playground-preview-host');
@@ -565,6 +621,25 @@ test.describe('compact desktop action overflow', () => {
     await expect(
       page.getByRole('dialog', { name: 'About this playground' }),
     ).toBeVisible();
+  });
+});
+
+test.describe('touch controls', () => {
+  test.use({ viewport: MOBILE_VIEWPORT, hasTouch: true });
+
+  test('hides tools and preserves the draft', async ({ page }) => {
+    await openPlayground(page);
+    await replaceEditor(page, '原稿');
+    await page.getByRole('button', { name: 'Hide tools' }).tap();
+    await expect(page.getByRole('button', { name: 'Outline' })).toBeHidden();
+    await page.getByRole('tab', { name: 'Preview' }).tap();
+    const preview = page.locator('main').getByRole('document');
+    await expect(preview).toContainText('原稿');
+    await page.getByRole('button', { name: 'Show tools' }).tap();
+    await expect(page.getByRole('button', { name: 'Outline' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('tab', { name: 'Editor' }).tap();
+    await expect(page.locator('.cm-content')).toContainText('原稿');
   });
 });
 
