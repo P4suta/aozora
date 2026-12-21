@@ -508,14 +508,39 @@
       "sexp": "(document (text) (explicit_ruby) (text) (newline))"
     },
     {
+      "name": "ruby_explicit_small_ke",
+      "error": false,
+      "sexp": "(document (text) (explicit_ruby) (newline))"
+    },
+    {
+      "name": "ruby_ichigaya",
+      "error": false,
+      "sexp": "(document (implicit_ruby) (newline))"
+    },
+    {
+      "name": "ruby_ideographic_zero",
+      "error": false,
+      "sexp": "(document (implicit_ruby) (newline))"
+    },
+    {
       "name": "ruby_implicit",
       "error": false,
       "sexp": "(document (implicit_ruby) (text) (newline))"
     },
     {
+      "name": "ruby_implicit_small_ke",
+      "error": false,
+      "sexp": "(document (implicit_ruby) (newline))"
+    },
+    {
       "name": "ruby_retarget",
       "error": false,
       "sexp": "(document (slug) (newline))"
+    },
+    {
+      "name": "ruby_small_ka_boundary",
+      "error": false,
+      "sexp": "(document (text) (implicit_ruby) (newline))"
     },
     {
       "name": "sashie",
@@ -611,6 +636,31 @@
       "name": "tate_chu_yoko_found",
       "error": false,
       "sexp": "(document (text) (slug) (text) (newline))"
+    },
+    {
+      "name": "tate_chu_yoko_gaiji",
+      "error": false,
+      "sexp": "(document (slug) (text) (gaiji) (text) (slug) (newline))"
+    },
+    {
+      "name": "tate_chu_yoko_plain",
+      "error": false,
+      "sexp": "(document (slug) (text) (slug) (newline))"
+    },
+    {
+      "name": "tate_chu_yoko_repeated_opener",
+      "error": false,
+      "sexp": "(document (slug) (slug) (gaiji) (slug) (newline))"
+    },
+    {
+      "name": "tate_chu_yoko_split",
+      "error": false,
+      "sexp": "(document (slug) (gaiji) (newline) (slug) (text) (newline))"
+    },
+    {
+      "name": "tate_chu_yoko_unclosed",
+      "error": false,
+      "sexp": "(document (slug) (gaiji) (newline))"
     },
     {
       "name": "unclosed_bracket",
