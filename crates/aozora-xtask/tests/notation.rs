@@ -6,6 +6,32 @@ use std::path::Path;
 use std::process::Command;
 
 #[test]
+fn contract_gate_runs_notation_regressions() {
+    let output = Command::new("just")
+        .arg("--justfile")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Justfile"))
+        .args(["--dry-run", "ci-rust-contracts"])
+        .output()
+        .expect("inspect contract gate");
+    assert!(output.status.success());
+    let commands = String::from_utf8(output.stderr).expect("UTF-8 commands");
+    let targets = [
+        "-p aozora ",
+        "--lib",
+        "-p tree-sitter-aozora ",
+        "--bin xtask",
+    ];
+    let missing = targets.into_iter().find(|&target| {
+        !commands.lines().any(|line| {
+            line.starts_with("cargo nextest run ")
+                && line.contains(target)
+                && line.contains("--no-tests fail")
+        })
+    });
+    assert_eq!(missing, None, "{commands}");
+}
+
+#[test]
 #[ignore = "requires the pinned Lean toolchain"]
 fn ruby_model_emits_each_marker_decision() {
     let output = Command::new("just")

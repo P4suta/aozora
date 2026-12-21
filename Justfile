@@ -796,8 +796,9 @@ ci-rust:
 ci-rust-lint:
     just lint-full
 
-[doc("Run the property, conformance, and drift gates.")]
+[doc("Run notation regressions and the property, conformance, and drift gates.")]
 ci-rust-contracts:
+    cargo nextest run -p aozora -p tree-sitter-aozora -p aozora-xtask --lib --bin xtask --no-tests fail
     just prop
     just conformance
     just drift-gate
