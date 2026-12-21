@@ -95,6 +95,39 @@ fn linux_applies_the_profile_only_to_the_cli() {
 }
 
 #[test]
+fn go_archive_ignores_stale_staging_directories() {
+    let workflow = include_str!("../../../.github/workflows/release-ready.yml");
+    let (_, assembly) = workflow
+        .split_once("cp target/release-ready-build/crates/*.crate target/release-ready/")
+        .expect("crate staging");
+    let (package, _) = assembly.split_once("version=").expect("Go SBOM version");
+    let fixture = r#"
+        export TMPDIR="$PWD/temp files"
+        mkdir -p "$TMPDIR" target/release-ready crates/aozora-go
+        mkdir -p target/go-sdk/aozora-go/testdata/render/{current,obsolete}
+        mkdir -p crates/aozora-conformance/fixtures/render/current
+        printf 'source' > crates/aozora-conformance/fixtures/render/current/source.txt
+        touch LICENSE-APACHE LICENSE-MIT NOTICE crates/aozora-go/aozora.wasm
+        touch target/release-ready/aozora.wasm
+    "#;
+    let extract = "tar -xzf target/release-ready/aozora-go.tar.gz";
+    let directory = tempfile::tempdir().expect("Go package fixture");
+    let output = Command::new("bash")
+        .current_dir(directory.path())
+        .args(["-euc", &format!("{fixture}{package}{extract}")])
+        .output()
+        .expect("assemble Go archive");
+    assert!(output.status.success(), "{output:?}");
+    let render = directory.path().join("aozora-go/testdata/render");
+    assert_eq!(
+        fs::read_to_string(render.join("current/source.txt")).ok(),
+        Some("source".to_owned())
+    );
+    assert!(!render.join("obsolete").exists());
+    assert!(!render.join("render").exists());
+}
+
+#[test]
 fn check_vsix_contents_on_each_platform() {
     let workflow = include_str!("../../../.github/workflows/release-ready.yml");
     let (_, package) = workflow
