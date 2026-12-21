@@ -10,7 +10,9 @@ pub(crate) fn edited_length(len: usize, cut: usize, added: usize, limit: usize) 
     (fits(len, limit) && fits(edited, limit)).then_some(edited)
 }
 
+/// `mutants::skip` applies because host tests omit Kani proofs.
 #[cfg(kani)]
+#[cfg_attr(test, mutants::skip)]
 mod proofs {
     use super::{edited_length, fits};
 
@@ -38,7 +40,9 @@ mod proofs {
     }
 }
 
+/// `mutants::skip` applies because host tests omit Kani controls.
 #[cfg(kani)]
+#[cfg_attr(test, mutants::skip)]
 mod rejecting_controls {
     #[kani::proof]
     fn accept_overflow() {

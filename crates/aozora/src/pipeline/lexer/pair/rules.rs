@@ -17,7 +17,9 @@ pub(crate) fn outermost_bracket<K: Eq + Copy, S>(stack: &[(K, S)], bracket: K) -
     (depth < stack.len()).then_some(depth)
 }
 
+/// `mutants::skip` applies because host tests omit Kani proofs.
 #[cfg(kani)]
+#[cfg_attr(test, mutants::skip)]
 mod proofs {
     use super::{nearest_bracket, outermost_bracket};
 
@@ -52,7 +54,9 @@ mod proofs {
     }
 }
 
+/// `mutants::skip` applies because host tests omit Kani controls.
 #[cfg(kani)]
+#[cfg_attr(test, mutants::skip)]
 mod rejecting_controls {
     use super::{nearest_bracket, outermost_bracket};
 

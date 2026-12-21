@@ -393,6 +393,29 @@ mod tests {
     use super::{Report, validate};
 
     #[test]
+    fn only_kani_harness_modules_skip_notation_mutations() {
+        let root = super::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for subject in &[super::LENGTHS, super::PAIRING] {
+            let code = super::fs::read_to_string(root.join(subject.source)).expect("rule source");
+            let modules = super::iter::once(subject.production)
+                .chain(subject.rejecting.iter().copied())
+                .map(|name| name.split_once("::").expect("module-qualified harness").0)
+                .collect::<super::BTreeSet<_>>();
+            let skip = "#[cfg_attr(test, mutants::skip)]";
+            assert_eq!(
+                code.matches(skip).count(),
+                modules.len(),
+                "{}",
+                subject.source
+            );
+            for module in modules {
+                let guard = format!("#[cfg(kani)]\n{skip}\nmod {module} {{");
+                assert!(code.contains(&guard), "{}: {module}", subject.source);
+            }
+        }
+    }
+
+    #[test]
     fn notation_proofs_check_bracket_recovery_at_closes_and_newlines() {
         let pairing = super::notation_subjects()
             .iter()
