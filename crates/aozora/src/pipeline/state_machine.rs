@@ -1157,11 +1157,103 @@ fn fold_inline_emphasis(
 }
 
 #[cfg(test)]
+fn node_lines(source: &str) -> String {
+    use std::fmt::Write;
+
+    let snapshot = crate::parse(source).expect("parse input").snapshot();
+    let mut lines = String::new();
+    for node in snapshot.nodes() {
+        let span = node.span();
+        writeln!(
+            lines,
+            "{} {}..{} {:?}",
+            node.kind().as_json_tag(),
+            span.start,
+            span.end,
+            span.slice(source)
+        )
+        .expect("write node");
+    }
+    lines
+}
+
+#[cfg(test)]
+fn snapshot_diff(old: &str, new: &str) -> String {
+    similar::TextDiff::from_lines(node_lines(old), node_lines(new))
+        .unified_diff()
+        .header("before", "after")
+        .to_string()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pipeline::lexer::classify::classify;
     use crate::spec::{NormalizedOffset, PairKind, Sentinel};
     use crate::syntax::ast::{NodeRef, SourceNode};
     use crate::syntax::{BoutenKind, BoutenPosition};
+    use std::error::Error;
+    use std::hint::black_box;
+    use std::time::{Duration, Instant};
+    use std::{env, fs};
+
+    #[test]
+    fn snapshot_diff_marks_reading_changes_at_equal_byte_offsets() {
+        let old = "雨《あめ》";
+        let new = "雨《あま》";
+        let diff = snapshot_diff(old, new);
+        let changes: Vec<_> = diff.lines().filter(|line| line.contains("ruby")).collect();
+        assert_eq!(
+            changes,
+            ["-ruby 0..15 \"雨《あめ》\"", "+ruby 0..15 \"雨《あま》\""]
+        );
+        assert_eq!(snapshot_diff(new, new), "");
+    }
+
+    #[test]
+    fn profile_reports_each_lexer_stage_for_empty_and_annotated_sources() {
+        for source in ["", "｜大空《おおぞら》", "\u{e002}空《そら》", "空《"] {
+            let labels: Vec<_> = stage_times(source).into_iter().map(|pair| pair.0).collect();
+            assert_eq!(labels, ["sanitize", "tokenize", "pair", "classify"]);
+        }
+    }
+
+    fn stage_times(source: &str) -> Vec<(&'static str, Duration)> {
+        let input = Pipeline::new(source);
+        let start = Instant::now();
+        let sanitized = input.sanitize();
+        let token_start = Instant::now();
+        let tokenized = sanitized.tokenize();
+        let pair_start = Instant::now();
+        let paired = tokenized.pair().state;
+        let classify_start = Instant::now();
+        let mut alloc = Allocator::new();
+        let spans: Vec<_> = classify(paired.events, &paired.sanitized_text, &mut alloc).collect();
+        black_box(&spans);
+        let end = Instant::now();
+        vec![
+            ("sanitize", token_start.duration_since(start)),
+            ("tokenize", pair_start.duration_since(token_start)),
+            ("pair", classify_start.duration_since(pair_start)),
+            ("classify", end.duration_since(classify_start)),
+        ]
+    }
+
+    #[test]
+    #[ignore = "reads the two UTF-8 documents supplied by just compare-snapshots"]
+    fn compare_snapshots() -> Result<(), Box<dyn Error>> {
+        let read = |key| fs::read_to_string(env::var_os(key).expect("input path"));
+        let old = read("AOZORA_BEFORE")?;
+        let new = read("AOZORA_AFTER")?;
+        let diff = snapshot_diff(&old, &new);
+        for (label, source) in [("before", &old), ("after", &new)] {
+            for (stage, elapsed) in stage_times(source) {
+                eprintln!("{label} {stage} {elapsed:?}");
+            }
+        }
+        eprintln!("{diff}");
+        Ok(())
+    }
 
     fn empty_region_build() -> BuildOutput {
         BuildOutput {

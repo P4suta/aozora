@@ -29,6 +29,24 @@ fn portable_recipe(root: &Path, arguments: &[&str]) -> Output {
 }
 
 #[test]
+fn snapshot_recipe_accepts_two_paths_with_spaces() {
+    let run = |args: &[&str]| {
+        Command::new("just")
+            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .args(["--dry-run", "compare-snapshots"])
+            .args(args)
+            .output()
+            .expect("run the comparison recipe")
+    };
+    let result = run(&["before draft.txt", "after draft.txt"]);
+    assert_eq!(result.status.code(), Some(0));
+    let command = String::from_utf8(result.stderr).expect("UTF-8 command");
+    assert!(command.contains("before draft.txt"));
+    assert!(command.contains("after draft.txt"));
+    assert!(!run(&["only draft.txt"]).status.success());
+}
+
+#[test]
 fn freshness_checks_use_the_recorded_instant_and_refuse_invalid_or_future_markers() {
     let directory = tempfile::tempdir().expect("fixture directory");
     let marker = directory.path().join("target/.deps-check.timestamp");

@@ -972,6 +972,11 @@ vscode-typecheck: _vscode-ensure
 vscode-ci: _vscode-ensure
     bash -euc 'cd editors/vscode && bun run check && bun run compile && bun run test'
 
+[doc("Compare UTF-8 snapshot nodes and time each lexer stage on both inputs.")]
+compare-snapshots BEFORE AFTER:
+    env AOZORA_BEFORE={{ quote(absolute_path(BEFORE)) }} AOZORA_AFTER={{ quote(absolute_path(AFTER)) }} \
+        cargo test --release --locked -p aozora --lib pipeline::state_machine::tests::compare_snapshots -- --ignored --exact --nocapture
+
 [doc("Sample-profile one document relative to the configured corpus.")]
 samply-doc DOC:
     cargo run --release -p aozora-xtask -- samply doc {{ DOC }}
