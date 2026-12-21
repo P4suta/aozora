@@ -405,15 +405,10 @@ fn lower_spans(
     let mut spans = promote_headings(spans, source, alloc);
     let mut decorated = merge_structured_content(&mut spans, source, alloc);
     let mut out_len = 0;
+    let mut has_upright_close = false;
     for read in 0..spans.len() {
-        let mut span = spans[read].clone();
-        if matches!(span.kind, SpanKind::Aozora(Node::Directive(_)))
-            && span.source_span.slice(source) == "［＃縦中横終わり］"
-            && let Some((start, node)) = paired_upright(&spans[..out_len], source, alloc)
-        {
-            span.source_span.start = start;
-            span.kind = SpanKind::Aozora(node);
-        }
+        let span = spans[read].clone();
+        has_upright_close |= is_upright_close(&span, source);
         while out_len != 0 {
             let back = &spans[out_len - 1];
             let (bs, be) = (back.source_span.start, back.source_span.end);
@@ -434,19 +429,46 @@ fn lower_spans(
         out_len += 1;
     }
     spans.truncate(out_len);
+    if has_upright_close {
+        decorated.extend(decorate_ruby_bases(&mut spans, source, alloc.store()));
+        fold_paired_upright(&mut spans, source, alloc);
+        return (fold_inline_emphasis(spans, source, alloc), decorated);
+    }
     let mut out = fold_inline_emphasis(spans, source, alloc);
     decorated.extend(decorate_ruby_bases(&mut out, source, alloc.store()));
     (out, decorated)
+}
+
+fn is_upright_close(span: &ClassifiedSpan, source: &str) -> bool {
+    matches!(span.kind, SpanKind::Aozora(Node::Directive(_)))
+        && span.source_span.slice(source) == "［＃縦中横終わり］"
+}
+
+fn fold_paired_upright(spans: &mut Vec<ClassifiedSpan>, source: &str, alloc: &mut Allocator) {
+    let mut len = 0;
+    for read in 0..spans.len() {
+        let mut span = spans[read].clone();
+        if is_upright_close(&span, source)
+            && let Some((index, node)) = paired_upright(&spans[..len], source, alloc)
+        {
+            len = index;
+            span.source_span.start = spans[index].source_span.start;
+            span.kind = SpanKind::Aozora(node);
+        }
+        spans[len] = span;
+        len += 1;
+    }
+    spans.truncate(len);
 }
 
 fn paired_upright(
     spans: &[ClassifiedSpan],
     source: &str,
     alloc: &mut Allocator,
-) -> Option<(u32, Node)> {
+) -> Option<(usize, Node)> {
     let mut plan = SegmentPlan::new();
     let mut has_gaiji = false;
-    for span in spans.iter().rev() {
+    for (index, span) in spans.iter().enumerate().rev() {
         match span.kind {
             SpanKind::Plain => plan.push(PlannedSegment::Text(span.source_span)),
             SpanKind::Aozora(Node::Gaiji(gaiji)) => {
@@ -464,7 +486,7 @@ fn paired_upright(
                     target,
                     ForwardOrigin::SelfContained,
                 );
-                return Some((span.source_span.start, node));
+                return Some((index, node));
             }
             SpanKind::Aozora(Node::Directive(directive)) => match span.source_span.slice(source) {
                 "［＃縦中横］" | "［＃縦中横終わり］" => return None,
@@ -1191,6 +1213,30 @@ mod tests {
             let saved = crate::parse(view.to_source()).expect("valid source");
             assert_eq!(saved.snapshot().to_html(), html);
         }
+    }
+
+    #[test]
+    fn paired_upright_keeps_unique_ruby_base_decoration() {
+        let gaiji = "※［＃「ローマ数字1」、1-13-21］";
+        let source = format!("［＃縦中横］字《じ》{gaiji}［＃「字」は太字］［＃縦中横終わり］");
+        let view = crate::parse(source.as_str()).expect("input").snapshot();
+        assert!(view.diagnostics().is_empty());
+        assert!(view.to_html().contains(concat!(
+            r#"<span class="aozora-combine-upright"><ruby>"#,
+            r#"<b class="aozora-futoji">字</b><rp>(</rp><rt>じ</rt>"#
+        )));
+        assert_eq!(view.to_source(), source);
+        let ambiguous = crate::parse(format!("字{source}"))
+            .expect("input")
+            .snapshot();
+        assert!(!ambiguous.to_html().contains("aozora-futoji"));
+        assert!(!ambiguous.diagnostics().is_empty());
+
+        let nested = format!("［＃縦中横］{gaiji}《いち》［＃縦中横終わり］");
+        let view = crate::parse(nested.as_str()).expect("input").snapshot();
+        assert!(view.to_html().contains("<ruby>"));
+        assert!(!view.to_html().contains("aozora-combine-upright"));
+        assert_eq!(view.to_source(), nested);
     }
 
     #[test]

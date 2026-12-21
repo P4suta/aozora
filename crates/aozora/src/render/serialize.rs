@@ -534,10 +534,52 @@ fn ruby_needs_bar(base_run: &[Content], predecessor: RubyPredecessor, store: &No
     }
 }
 
+fn emit_upright_content<W: Write>(
+    target: ContentRange,
+    store: &NodeStore,
+    out: &mut W,
+) -> fmt::Result {
+    let mut prev = RubyPredecessor::Boundary;
+    for content in store.resolve_content_range(target) {
+        let range = match *content {
+            Content::Plain(id) => {
+                let text = store.resolve_str(id);
+                out.write_str(text)?;
+                prev = prev.after_text(text);
+                continue;
+            }
+            Content::Segments(range) => range,
+        };
+        for segment in store.resolve_seg_range(range) {
+            let node = match *segment {
+                Segment::Text(id) => {
+                    let text = store.resolve_str(id);
+                    out.write_str(text)?;
+                    prev = prev.after_text(text);
+                    continue;
+                }
+                Segment::Gaiji(g) => Node::Gaiji(g),
+                Segment::Directive(d) => Node::Directive(d),
+                Segment::Node(n) => n,
+            };
+            if let Node::Ruby(r) = node
+                && r.side == RubySide::Right
+                && !ruby_needs_bar(store.resolve_content_range(r.base), prev, store)
+            {
+                emit_right_ruby(&r, store, out)?;
+            } else {
+                emit_nested_node(node, store, out)?;
+            }
+            prev = prev.after_node(node, store);
+        }
+    }
+    Ok(())
+}
+
 fn emit_format<W: Write>(f: &ForwardFormat, store: &NodeStore, out: &mut W) -> fmt::Result {
     if f.attr == ForwardAttr::CombineUpright && f.origin == ForwardOrigin::SelfContained {
         out.write_str("［＃縦中横］")?;
-        emit_content_range(f.target, store, out)?;
+        emit_upright_content(f.target, store, out)?;
         return out.write_str("［＃縦中横終わり］");
     }
     if matches!(f.origin, ForwardOrigin::Reclaimed | ForwardOrigin::Detached) {
