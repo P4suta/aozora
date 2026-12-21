@@ -7,6 +7,12 @@
   "extends": ["github>P4suta/renovate-config"],
   "packageRules": [
     {
+      "description": "Use the workspace MSRV for crates that declare rust-version.",
+      "matchDatasources": ["crate"],
+      "constraints": { "rust": "1.89.0" },
+      "constraintsFiltering": "strict"
+    },
+    {
       "description": "ADR-0033 rejects the ICU identifier split introduced in fluent-langneg 0.14.",
       "matchManagers": ["cargo"],
       "matchPackageNames": ["fluent-langneg"],
