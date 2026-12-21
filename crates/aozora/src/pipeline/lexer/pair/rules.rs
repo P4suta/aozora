@@ -70,3 +70,17 @@ mod rejecting_controls {
         assert!(outermost_bracket(&stack, true) == Some(2));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::outermost_bracket;
+
+    #[test]
+    fn notation_rule_boundaries_require_an_existing_bracket() {
+        let stack = [(false, ()), (true, ()), (true, ())];
+        assert_eq!(outermost_bracket(&stack[..0], true), None);
+        assert_eq!(outermost_bracket(&stack[..1], true), None);
+        assert_eq!(outermost_bracket(&stack, true), Some(1));
+        assert_eq!(outermost_bracket(&stack, false), Some(0));
+    }
+}
