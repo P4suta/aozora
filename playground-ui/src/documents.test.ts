@@ -1,6 +1,15 @@
 import { expect, it } from 'vitest';
 import * as storage from './storage';
 
+it('opens shared links without replacing saved text', () => {
+  const saved = { active: 0, texts: ['local draft'] };
+  const opened = storage.initialDocuments?.(saved, 'shared', 'sample');
+  expect(opened).toEqual({ active: 1, texts: ['local draft', 'shared'] });
+  expect(storage.initialDocuments(opened, 'shared', 'sample')).toEqual(opened);
+  expect(storage.initialDocuments(saved, null, 'sample')).toBe(saved);
+  expect(storage.initialDocuments(null, '', 'sample').texts).toEqual(['']);
+});
+
 it('recovers all documents per product without IndexedDB', async () => {
   const local = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const items = new Map<string, string>();

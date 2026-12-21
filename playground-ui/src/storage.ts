@@ -261,6 +261,16 @@ export function openDocument(current: Documents, text: string): Documents {
   return { active: current.texts.length, texts: [...current.texts, text] };
 }
 
+export function initialDocuments(
+  saved: Documents | null,
+  shared: string | null,
+  sample: string,
+): Documents {
+  if (!saved) return { active: 0, texts: [shared ?? sample] };
+  if (shared === null || saved.texts[saved.active] === shared) return saved;
+  return openDocument(saved, shared);
+}
+
 export function editDocument(current: Documents, text: string): Documents {
   const texts = [...current.texts];
   texts[current.active] = text;

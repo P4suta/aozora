@@ -57,10 +57,15 @@ import {
 import { formatMessage, message } from './catalog';
 import { copyShareUrl, readSharedSource, ShareUrlTooLongError } from './share';
 import {
+  backupDocuments,
   editDocument,
+  initialDocuments,
+  loadDocuments,
   loadDraft,
   loadPreferences,
   loadSettingValues,
+  restoreDocuments,
+  saveDocuments,
   saveDraft,
   savePreferences,
   saveSettingValues,
@@ -427,21 +432,17 @@ function useEffectiveColorScheme(
   return preference === 'auto' ? (systemDark ? 'dark' : 'light') : preference;
 }
 
-function initialSource(adapter: PlaygroundAdapter): {
-  readonly source: string;
-  readonly invalidUrl: boolean;
-} {
-  const shared = readSharedSource(new URL(globalThis.location.href));
-  if (shared.status === 'ok') {
-    return { source: shared.source, invalidUrl: false };
-  }
+function initialSource(adapter: PlaygroundAdapter) {
+  const link = readSharedSource(new URL(globalThis.location.href));
+  const shared = link.status === 'ok' ? link.source : null;
   const draft = loadDraft(adapter.product.id);
-  if (draft !== null) {
-    return { source: draft, invalidUrl: shared.status === 'invalid' };
-  }
+  const saved = draft === null ? null : { active: 0, texts: [draft] };
+  const sample = adapter.samples[0]?.source ?? '';
   return {
-    source: adapter.samples[0]?.source ?? '',
-    invalidUrl: shared.status === 'invalid',
+    initial: initialDocuments(saved, shared, sample),
+    shared,
+    sample,
+    invalidUrl: link.status === 'invalid',
   };
 }
 
@@ -1152,10 +1153,8 @@ function LayoutControl({
 
 export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   const boot = useMemo(() => initialSource(adapter), [adapter]);
-  const [documents, setDocuments] = useState(() => ({
-    active: 0,
-    texts: [boot.source] as readonly string[],
-  }));
+  const [documents, setDocuments] = useState(boot.initial);
+  const [loaded, setLoaded] = useState(false);
   const source = documents.texts[documents.active] ?? '';
   const [preferences, setPreferences] = useState(loadPreferences);
   const [settingValues, setSettingValues] = useState(() =>
@@ -1295,16 +1294,44 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   }, [preferences, reportStorageResult]);
 
   useEffect(() => {
+    let disposed = false;
+    void loadDocuments(adapter.product.id).then((saved) => {
+      if (disposed) return;
+      if (saved) {
+        const restored = initialDocuments(saved, boot.shared, boot.sample);
+        setDocuments((current) =>
+          restoreDocuments(restored, boot.initial, current),
+        );
+      }
+      setLoaded(true);
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [adapter.product.id, boot]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const product = adapter.product.id;
+    let saved = false;
     const persist = () => {
-      reportStorageResult(saveDraft(adapter.product.id, source));
+      void saveDocuments(product, documents).then((ok) => {
+        saved = ok;
+        reportStorageResult(ok);
+      });
+    };
+    const flush = () => {
+      if (saved) return;
+      if (documents.texts.length === 1) saveDraft(product, source);
+      if (!backupDocuments(product, documents)) persist();
     };
     const pending = globalThis.setTimeout(persist, 300);
-    globalThis.addEventListener('pagehide', persist);
+    globalThis.addEventListener('pagehide', flush);
     return () => {
       globalThis.clearTimeout(pending);
-      globalThis.removeEventListener('pagehide', persist);
+      globalThis.removeEventListener('pagehide', flush);
     };
-  }, [adapter.product.id, reportStorageResult, source]);
+  }, [adapter.product.id, documents, loaded, reportStorageResult, source]);
 
   const initialize = useCallback(() => {
     const revision = ++initializationRevisionRef.current;
