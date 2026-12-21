@@ -16,6 +16,8 @@ The [CLI](../../crates/aozora-cli/src/main.rs) runs Pandoc as a separate process
 
 Add commands to the Aozora adapter.
 Use the renderer to prepare LaTeX, [electronic publications](https://www.w3.org/TR/epub-33/), and printable text without external resources.
+Use the existing `fflate` dependency for archives.
+The [spelling checker](../../_typos.toml) recognizes the registered package extension `.opf`.
 Let authors save the source for Pandoc and choose PDF in the browser print dialog.
 Convert simple Markdown and reStructuredText selections in one undoable edit.
 
