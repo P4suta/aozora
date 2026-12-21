@@ -13,7 +13,7 @@ on:
         type: string
 
 permissions:
-  actions: read
+  actions: read # SAFETY: The bootstrap job reads the baseline artifacts under ADR-0042.
   contents: read
 
 concurrency:
@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   bootstrap:
+    name: bootstrap
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -49,11 +50,11 @@ jobs:
           path: lab/_inputs/corpus
           github-token: ${{ github.token }}
           run-id: ${{ inputs.release_run_id }}
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 go
+          install_args: rust@1.100.1 go
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5

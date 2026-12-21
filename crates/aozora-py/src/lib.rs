@@ -117,8 +117,8 @@ mod bindings {
         }
     }
 
-    #[pymodule]
-    fn _aozora(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    #[pymodule(name = "_aozora")]
+    fn python_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_class::<Document>()?;
         m.add_function(wrap_pyfunction!(parse_to_html, m)?)?;
         m.add_function(wrap_pyfunction!(prewarm, m)?)?;
