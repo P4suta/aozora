@@ -50,8 +50,19 @@ tree-sitter = "0.27.2"
 "cargo:cargo-mutants" = "27.1.0"
 "cargo:cargo-shear" = "1.14.1"
 "cargo:kani-verifier" = { version = "0.68.0", os = ["linux", "macos"] }
-lean = { version = "4.34.1", os = ["linux", "macos"], strip_components = 1, bin_path = "bin" }
 uv = "0.13.9"
 "pipx:reuse" = "6.3.0"
 "npm:quicktype" = "26.0.0"
 "npm:binaryen" = "132.0.0"
+
+[tools."github:leanprover/lean4"]
+version = "4.34.1"
+os = ["linux", "macos"]
+strip_components = 1
+bin_path = "bin"
+
+[tools."github:leanprover/lean4".platforms]
+linux-x64 = { asset_pattern = "lean-*-linux.tar.zst" }
+linux-arm64 = { asset_pattern = "lean-*-linux_aarch64.tar.zst" }
+macos-x64 = { asset_pattern = "lean-*-darwin.tar.zst" }
+macos-arm64 = { asset_pattern = "lean-*-darwin_aarch64.tar.zst" }
