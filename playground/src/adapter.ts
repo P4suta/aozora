@@ -8,6 +8,7 @@ import type {
 import wasmPackage from '../../crates/aozora-wasm/pkg/package.json';
 import type { EngineAwareEditorController } from './editor-controller';
 import { setEditorLocale } from './i18n';
+import { availableWriters } from './pandoc/menu';
 import { createRetryableLoader } from './retryableLoader';
 import { DEFAULT_SAMPLE_ID, readWork, SAMPLES, WORK_URL } from './samples';
 
@@ -119,6 +120,15 @@ const guide: PlaygroundGuide = {
       },
       href: 'https://www.aozora.gr.jp/annotation/',
     },
+    {
+      id: 'pandoc-module',
+      title: { ja: 'ブラウザーでの Pandoc 変換', en: 'Pandoc in the browser' },
+      body: {
+        ja: '公式の pandoc-3.15-wasm.zip を展開し、コマンドで pandoc.wasm を選んでから、再度コマンドを開いて保存形式を指定します。',
+        en: 'Extract pandoc.wasm from pandoc-3.15-wasm.zip, load the file from the command palette, then reopen the palette to select an output format.',
+      },
+      href: 'https://github.com/jgm/pandoc/releases/tag/3.15',
+    },
   ],
 };
 
@@ -170,16 +180,22 @@ export const aozoraPlaygroundAdapter: PlaygroundAdapter = {
   samples,
   archive: { url: WORK_URL, read: readWork },
   guide,
-  commands: Object.entries(commandLabels)
-    .filter(
-      ([id]) =>
-        id !== 'aozora.export.pdf' || typeof globalThis.print === 'function',
-    )
-    .map(([id, label]) => ({
-      id,
-      label,
-      ...(commandShortcuts[id] ? { shortcut: commandShortcuts[id] } : {}),
-    })),
+  get commands() {
+    return [
+      ...Object.entries(commandLabels)
+        .filter(
+          ([id]) =>
+            id !== 'aozora.export.pdf' ||
+            typeof globalThis.print === 'function',
+        )
+        .map(([id, label]) => ({
+          id,
+          label,
+          ...(commandShortcuts[id] ? { shortcut: commandShortcuts[id] } : {}),
+        })),
+      ...availableWriters(),
+    ];
+  },
   settings: [
     {
       id: 'halfWidthConversion',
