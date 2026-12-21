@@ -75,6 +75,17 @@ function queryLocale(): Locale | null {
   }
 }
 
+function sharedFlag(key: string): boolean | undefined {
+  const href = globalThis.location?.href;
+  if (!href) return undefined;
+  const url = new URL(href);
+  const flags = new URLSearchParams(url.hash.slice(1));
+  const value = flags.get(key) ?? url.searchParams.get(key);
+  if (value === '0') return false;
+  if (value === '1') return true;
+  return undefined;
+}
+
 export function defaultPreferences(): UserPreferences {
   return {
     colorScheme: 'auto',
@@ -134,11 +145,12 @@ export function loadPreferences(): UserPreferences {
         ? combined.outlineOpen
         : defaults.outlineOpen,
   };
-  if (
-    migrationPending &&
-    write(PREFERENCES_KEY, JSON.stringify(preferences))
-  ) {
+  if (migrationPending && write(PREFERENCES_KEY, JSON.stringify(preferences))) {
     write(MIGRATION_KEY, '1');
+  }
+  const vertical = sharedFlag('vertical');
+  if (vertical !== undefined) {
+    preferences.writingDirection = vertical ? 'vertical' : 'horizontal';
   }
   return preferences;
 }
@@ -181,7 +193,8 @@ export function loadSettingValues(
   }
   const values: Record<string, boolean> = {};
   for (const setting of settings) {
-    const storedValue = stored[setting.id];
+    const shared = setting.shareKey && sharedFlag(setting.shareKey);
+    const storedValue = shared ?? stored[setting.id];
     values[setting.id] =
       typeof storedValue === 'boolean' ? storedValue : setting.defaultValue;
   }

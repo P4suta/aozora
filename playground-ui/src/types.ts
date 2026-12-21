@@ -47,6 +47,7 @@ export interface PlaygroundCommand {
 
 export interface PlaygroundSetting {
   readonly id: string;
+  readonly shareKey?: string;
   readonly label: LocalizedText;
   readonly description: LocalizedText;
   readonly defaultValue: boolean;
