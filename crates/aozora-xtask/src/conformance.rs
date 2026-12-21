@@ -1,8 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "the conformance tool validates committed fixture and snapshot inputs"
-)]
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
@@ -226,8 +221,7 @@ fn run_case(dir: &Path) -> Result<(), String> {
     let source_path = dir.join("source.txt");
     let source = fs::read_to_string(&source_path)
         .map_err(|err| format!("read {}: {err}", source_path.display()))?;
-    let doc = aozora::parse(source).expect("source fits parser span limit");
-    let tree = doc.snapshot();
+    let (tree, _) = checked_snapshot(&source)?;
 
     let actual_html = tree.to_html();
     let actual_serialize = tree.to_source();
@@ -612,7 +606,8 @@ fn run_vectors() -> Result<(), String> {
         let level = Level::parse(&vector.meta.level)?;
         total += 1;
 
-        let mismatches = compare_vector(&vector)?;
+        let mismatches =
+            compare_vector(&vector).map_err(|err| format!("{}: {err}", vector.name))?;
         if mismatches.is_empty() {
             continue;
         }
@@ -656,21 +651,24 @@ fn sorted_subdirectories(directory: &Path) -> Result<Vec<fs::DirEntry>, String> 
     Ok(entries)
 }
 
+fn checked_snapshot(source: &str) -> Result<(aozora::Snapshot, Vec<ActualDiagnostic>), String> {
+    let tree = aozora::parse(source)
+        .map_err(|err| format!("parse failed: {err}"))?
+        .snapshot();
+    let actual = normalized_actual_diagnostics(&diagnostics(tree.diagnostics()))?;
+    Ok((tree, actual))
+}
+
 fn compare_vector(vector: &Vector) -> Result<Vec<String>, String> {
-    let doc = aozora::parse(vector.source.clone()).expect("source fits parser span limit");
-    let tree = doc.snapshot();
+    let (tree, actual_diagnostics) = checked_snapshot(&vector.source)?;
     let mut mismatches = Vec::new();
 
     if let Some(expected) = vector.expected.serialize.as_ref() {
         if tree.to_source() != *expected {
             mismatches.push("serialize".to_owned());
         }
-        if aozora::parse(expected.clone())
-            .expect("source fits parser span limit")
-            .snapshot()
-            .to_source()
-            != *expected
-        {
+        let (reparsed, _) = checked_snapshot(expected)?;
+        if reparsed.to_source() != *expected {
             mismatches.push("serialize-fixed-point".to_owned());
         }
     }
@@ -682,10 +680,10 @@ fn compare_vector(vector: &Vector) -> Result<Vec<String>, String> {
         let actual = Value::Array(wire_data(&pairs(&tree))?);
         mismatches.extend((actual != *expected).then(|| "pairs".to_owned()));
     }
-    if let Some(expected) = &vector.expected.diagnostics {
-        let actual = normalized_actual_diagnostics(&diagnostics(tree.diagnostics()))?;
-        mismatches
-            .extend((!diagnostics_match(expected, &actual)).then(|| "diagnostics".to_owned()));
+    if let Some(expected) = &vector.expected.diagnostics
+        && !diagnostics_match(expected, &actual_diagnostics)
+    {
+        mismatches.push("diagnostics".to_owned());
     }
 
     if let Some(expected) = vector.expected.html.as_ref() {
@@ -707,13 +705,13 @@ fn wire_data(json: &str) -> Result<Vec<Value>, String> {
 fn normalized_actual_diagnostics(wire_json: &str) -> Result<Vec<ActualDiagnostic>, String> {
     let mut out = Vec::new();
     for entry in wire_data(wire_json)? {
-        if entry.get("source").and_then(Value::as_str) == Some("internal") {
-            continue;
-        }
         let kind = entry
             .get("kind")
             .and_then(Value::as_str)
             .ok_or("diagnostic wire entry missing `kind`")?;
+        if entry.get("source").and_then(Value::as_str) == Some("internal") {
+            return Err(format!("internal diagnostic: {kind}"));
+        }
         let severity = entry
             .get("severity")
             .and_then(Value::as_str)
@@ -898,17 +896,16 @@ mod tests {
     }
 
     #[test]
-    fn normalized_actual_diagnostics_kebabs_kind_and_drops_internal() {
+    fn normalized_actual_diagnostics_kebabs_kind_and_rejects_internal() {
         let wire = serde_json::json!({
             "schemaVersion": SCHEMA_VERSION,
             "data": [
-                { "kind": "source_contains_pua", "severity": "warning", "source": "library", "span": { "start": 0, "end": 1 } },
-                { "kind": "self_check", "severity": "error", "source": "internal", "span": { "start": 2, "end": 3 } }
+                { "kind": "source_contains_pua", "severity": "warning", "source": "library", "span": { "start": 0, "end": 1 } }
             ]
         })
         .to_string();
         let out = normalized_actual_diagnostics(&wire).unwrap_or_else(|_| panic!("valid wire"));
-        assert_eq!(out.len(), 1, "internal-source diagnostic stripped");
+        assert_eq!(out.len(), 1);
         assert_eq!(
             out[0].code, "source-contains-pua",
             "snake_case → kebab-case code"
@@ -916,6 +913,15 @@ mod tests {
         assert_eq!(out[0].severity, "warning", "severity preserved");
         assert_eq!(out[0].span.start, 0, "span start parsed");
         assert_eq!(out[0].span.end, 1, "span end parsed");
+
+        let internal = serde_json::json!({
+            "schemaVersion": SCHEMA_VERSION,
+            "data": [
+                { "kind": "self_check", "severity": "error", "source": "internal", "span": { "start": 2, "end": 3 } }
+            ]
+        });
+        let result = normalized_actual_diagnostics(&internal.to_string());
+        assert!(result.is_err_and(|err| err.contains("internal diagnostic") && err.contains("self_check")));
     }
 
     #[test]
