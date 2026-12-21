@@ -19,6 +19,7 @@ import {
   DisclosurePanel,
   DisclosureTitle,
 } from '@react-spectrum/s2/Disclosure';
+import { FileTrigger } from '@react-spectrum/s2/FileTrigger';
 import { InlineAlert } from '@react-spectrum/s2/InlineAlert';
 import AlertDiamond from '@react-spectrum/s2/icons/AlertDiamond';
 import AlertTriangle from '@react-spectrum/s2/icons/AlertTriangle';
@@ -42,6 +43,7 @@ import {
 import { Switch } from '@react-spectrum/s2/Switch';
 import { style } from '@react-spectrum/s2/style' with { type: 'macro' };
 import { Tab, TabList, TabPanel, Tabs } from '@react-spectrum/s2/Tabs';
+import { TextField } from '@react-spectrum/s2/TextField';
 import { ToastContainer, ToastQueue } from '@react-spectrum/s2/Toast';
 import { ToggleButton } from '@react-spectrum/s2/ToggleButton';
 import {
@@ -382,6 +384,7 @@ const EMPTY_ANALYSIS: PlaygroundAnalysis = {
 type InitializationState = 'loading' | 'ready' | 'failed';
 type DialogName =
   | 'about'
+  | 'archive'
   | 'commands'
   | 'diagnostics'
   | 'guide'
@@ -814,6 +817,67 @@ function GuideContent({
   );
 }
 
+function ArchiveContent({
+  archive,
+  locale,
+  onImport,
+}: {
+  readonly archive: NonNullable<PlaygroundAdapter['archive']>;
+  readonly locale: Locale;
+  readonly onImport: (text: string) => void;
+}) {
+  const [url, setUrl] = useState(archive.url);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const open = async (input: string | File, chapter = false) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const text = await archive.read(input, chapter);
+      if (host.current) onImport(text);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={dialogStackStyle} ref={host}>
+      <div>{message(locale, 'archiveNotice')}</div>
+      <TextField
+        label={message(locale, 'archiveUrl')}
+        onChange={setUrl}
+        value={url}
+      />
+      <Button
+        isDisabled={busy || url !== archive.url}
+        onPress={() => void open(url)}
+        variant="primary"
+      >
+        {message(locale, 'archiveOpen')}
+      </Button>
+      <Button
+        isDisabled={busy}
+        onPress={() => void open(archive.url, true)}
+        variant="secondary"
+      >
+        {message(locale, 'archiveChapter')}
+      </Button>
+      <div>{message(locale, 'archiveHelp')}</div>
+      <FileTrigger
+        acceptedFileTypes={['.zip', 'application/zip']}
+        onSelect={(files) => files?.[0] && void open(files[0])}
+      >
+        <Button isDisabled={busy} variant="secondary">
+          {message(locale, 'archiveFile')}
+        </Button>
+      </FileTrigger>
+      {failed && <div role="alert">{message(locale, 'archiveError')}</div>}
+    </div>
+  );
+}
+
 function SettingsContent({
   locale,
   preferences,
@@ -923,6 +987,7 @@ function ActiveDialog({
   dialog,
   locale,
   onDismiss,
+  onImport,
   onJump,
   onRunCommand,
   preferences,
@@ -936,6 +1001,7 @@ function ActiveDialog({
   readonly dialog: DialogName;
   readonly locale: Locale;
   readonly onDismiss: () => void;
+  readonly onImport: (source: string) => void;
   readonly onJump: (range: TextRange) => void;
   readonly onRunCommand: (id: string) => void;
   readonly preferences: UserPreferences;
@@ -949,6 +1015,16 @@ function ActiveDialog({
   let title = '';
   let content = null;
   switch (dialog) {
+    case 'archive':
+      title = message(locale, 'importWork');
+      content = adapter.archive && (
+        <ArchiveContent
+          archive={adapter.archive}
+          locale={locale}
+          onImport={onImport}
+        />
+      );
+      break;
     case 'guide':
       title = localized(adapter.guide.title, locale);
       content = <GuideContent guide={adapter.guide} locale={locale} />;
@@ -1543,6 +1619,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
 
   const loadSample = useCallback(
     (id: string) => {
+      if (id === 'archive') return openDialog('archive');
       const sample = adapter.samples.find((candidate) => candidate.id === id);
       if (!sample && id !== 'new-document') return;
       setSelectedSample(sample?.id ?? null);
@@ -1551,7 +1628,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
       setMobilePane('editor');
       if (sample) ToastQueue.positive(message(locale, 'sampleLoaded'));
     },
-    [adapter.samples, locale],
+    [adapter.samples, locale, openDialog],
   );
 
   const share = useCallback(() => {
@@ -1622,6 +1699,9 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
         <TextIcon />
         <MenuText>{message(locale, 'newDocument')}</MenuText>
       </MenuItem>
+      {adapter.archive && (
+        <MenuItem id="sample:archive">{message(locale, 'importWork')}</MenuItem>
+      )}
       {adapter.samples.map((sample) => (
         <MenuItem id={`sample:${sample.id}`} key={sample.id}>
           <TextIcon />
@@ -1907,6 +1987,11 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
                 <PickerItem id="new-document">
                   {message(locale, 'newDocument')}
                 </PickerItem>
+                {adapter.archive && (
+                  <PickerItem id="archive">
+                    {message(locale, 'importWork')}
+                  </PickerItem>
+                )}
                 {adapter.samples.map((sample) => (
                   <PickerItem id={sample.id} key={sample.id}>
                     {localized(sample.title, locale)}
@@ -2008,6 +2093,13 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
         dialog={dialog}
         locale={locale}
         onDismiss={dismissDialog}
+        onImport={(text) => {
+          dismissDialog();
+          setSelectedSample(null);
+          setDocuments((current) => openDocument(current, text));
+          setEditorMountRevision((revision) => revision + 1);
+          setMobilePane('editor');
+        }}
         onJump={jumpToRange}
         onRunCommand={runCommand}
         preferences={preferences}

@@ -2,6 +2,15 @@ import type { Locale } from './types';
 
 const ja = {
   about: 'この Playground について',
+  importWork: '青空文庫の ZIP を開く',
+  archiveUrl: '『罪と罰』の ZIP URL',
+  archiveHelp: 'ZIP と展開後の Shift_JIS テキストの上限は各 2 MiB です。',
+  archiveNotice:
+    'ブラウザの通信制限により、同梱の『罪と罰』以外は青空文庫で ZIP をダウンロードして選択してください。',
+  archiveOpen: '新しい文書で開く',
+  archiveFile: '端末の ZIP を選ぶ',
+  archiveChapter: '作例を開く（『罪と罰』第一篇 第一章）',
+  archiveError: 'テキストファイルを 1 件含む ZIP を選んでください。',
   aboutEngine: 'エンジン',
   aboutRepository: 'リポジトリ',
   analyzeFailed: 'プレビューの生成に失敗しました。',
@@ -62,6 +71,16 @@ export type MessageKey = keyof typeof ja;
 
 const en: Record<MessageKey, string> = {
   about: 'About this playground',
+  importWork: 'Open Aozora ZIP',
+  archiveUrl: 'Crime and Punishment ZIP URL',
+  archiveHelp:
+    'The ZIP and its single Shift_JIS text file must each be at most 2 MiB.',
+  archiveNotice:
+    'Browser restrictions allow only the bundled copy of Crime and Punishment by URL, so download other works from Aozora Bunko and choose the ZIP.',
+  archiveOpen: 'Open in a new document',
+  archiveFile: 'Choose a ZIP file',
+  archiveChapter: 'Open sample (Crime and Punishment, Part I, Chapter 1)',
+  archiveError: 'Choose a ZIP containing one valid text file.',
   aboutEngine: 'Engine',
   aboutRepository: 'Repository',
   analyzeFailed: 'The preview could not be generated.',

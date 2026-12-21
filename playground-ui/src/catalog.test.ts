@@ -6,6 +6,13 @@ import type { Locale } from './types';
 const locales = ['ja', 'en'] as const satisfies readonly Locale[];
 const placeholderPattern = /\{(\w+)\}/g;
 
+it('labels archive choices and explains the download limit', () => {
+  expect(message('en', 'importWork')).toBe('Open Aozora ZIP');
+  expect(message('ja', 'importWork')).toBe('青空文庫の ZIP を開く');
+  expect(message('en', 'archiveHelp')).toContain('2 MiB');
+  expect(message('ja', 'archiveHelp')).toContain('2 MiB');
+});
+
 function placeholders(value: string): string[] {
   return [...value.matchAll(placeholderPattern)]
     .map((match) => match[1])
