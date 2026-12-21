@@ -57,6 +57,7 @@ import {
 } from 'react';
 
 import { formatMessage, message } from './catalog';
+import { ReadAloud } from './ReadAloud';
 import { copyShareUrl, readSharedSource, ShareUrlTooLongError } from './share';
 import {
   backupDocuments,
@@ -645,7 +646,11 @@ function PreviewMount({
     <div
       className="playground-preview-host"
       data-writing-direction={direction}
+      lang="ja"
       ref={mountRef}
+      role="document"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrolling document needs keyboard focus under https://www.w3.org/WAI/standards-guidelines/act/rules/0ssw9k/.
+      tabIndex={0}
     />
   );
 }
@@ -932,6 +937,7 @@ function SettingsContent({
         <PickerItem id="vertical">{message(locale, 'verticalBook')}</PickerItem>
         <PickerItem id="web">{message(locale, 'webPreview')}</PickerItem>
       </Picker>
+      <span className={descriptionStyle}>{message(locale, 'speechHelp')}</span>
       <Picker
         label={message(locale, 'language')}
         onSelectionChange={(key) =>
@@ -1175,10 +1181,12 @@ function PreviewPane({
   readonly onJump: (range: TextRange) => void;
   readonly showDiagnostics: boolean;
 }) {
+  const host = useRef<HTMLDivElement>(null);
   return (
     <section className={paneStyle} aria-label={message(locale, 'preview')}>
       <div className={paneHeaderStyle}>
         <span className={paneTitleStyle}>{message(locale, 'preview')}</span>
+        <ReadAloud host={host} html={analysis.html} locale={locale} />
         <DirectionControl
           direction={direction}
           locale={locale}
@@ -1190,7 +1198,7 @@ function PreviewPane({
           <Heading>{message(locale, 'analyzeFailed')}</Heading>
         </InlineAlert>
       )}
-      <div className={previewHostStyle}>
+      <div className={previewHostStyle} ref={host}>
         <PreviewMount
           adapter={adapter}
           direction={direction}

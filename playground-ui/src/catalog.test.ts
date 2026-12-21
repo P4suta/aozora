@@ -6,6 +6,13 @@ import type { Locale } from './types';
 const locales = ['ja', 'en'] as const satisfies readonly Locale[];
 const placeholderPattern = /\{(\w+)\}/g;
 
+it('labels spoken preview actions and discloses local speech', () => {
+  expect(message('en', 'readAloud')).toBe('Read aloud');
+  expect(message('ja', 'stopReading')).toBe('読み上げを停止');
+  expect(message('en', 'speechHelp')).toContain('on-device Japanese voice');
+  expect(message('ja', 'speechHelp')).toContain('端末');
+});
+
 it('labels archive choices and explains the download limit', () => {
   expect(message('en', 'importWork')).toBe('Open Aozora ZIP');
   expect(message('ja', 'importWork')).toBe('青空文庫の ZIP を開く');

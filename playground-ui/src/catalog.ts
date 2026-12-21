@@ -49,6 +49,10 @@ const ja = {
   outlineEmpty: '見出しがありません。',
   outlineEntryLabel: '{text}、見出しレベル {level}',
   preview: 'プレビュー',
+  readAloud: '読み上げ',
+  stopReading: '読み上げを停止',
+  speechHelp:
+    '端末の日本語音声が利用できる場合は、プレビューを読み上げられます。',
   retry: '再試行',
   sample: 'サンプル',
   sampleLoaded: 'サンプルを読み込みました。',
@@ -123,6 +127,10 @@ const en: Record<MessageKey, string> = {
   outlineEmpty: 'No headings.',
   outlineEntryLabel: '{text}, heading level {level}',
   preview: 'Preview',
+  readAloud: 'Read aloud',
+  stopReading: 'Stop reading',
+  speechHelp:
+    'Read aloud is available in the preview with an on-device Japanese voice.',
   retry: 'Retry',
   sample: 'Sample',
   sampleLoaded: 'Sample loaded.',
