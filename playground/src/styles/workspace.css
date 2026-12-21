@@ -10,6 +10,13 @@
   }
 }
 
+[data-preview-style='web'] .playground-preview-host[data-writing-direction='horizontal'] .aozora-notation {
+  max-inline-size: 42rem;
+  margin-inline: auto;
+  font-family: var(--aozora-sans);
+  line-height: 1.7;
+}
+
 @layer playground {
   .playground-editor-host {
     flex: 1;
