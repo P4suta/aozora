@@ -171,25 +171,41 @@ export async function readWork(
 
 export async function decodeWork(bytes: Uint8Array): Promise<string> {
   if (bytes.length > WORK_BYTE_LIMIT) throw new Error('Archive too large');
-  const { Unzip, UnzipInflate } = await import('fflate');
+  const { Unzip, UnzipInflate, unzipSync } = await import('fflate');
+  const directory = new Map<string, number>();
+  unzipSync(bytes, {
+    filter({ name, originalSize }) {
+      if (directory.size >= 64 || directory.has(name)) {
+        throw new Error('Too many entries or duplicate names');
+      }
+      directory.set(name, originalSize);
+      return false;
+    },
+  });
   const decoder = new TextDecoder('shift_jis', { fatal: true });
   const pieces: string[] = [];
   let size = 0;
-  let entries = 0;
   let found = false;
   let complete = false;
   const archive = new Unzip((file) => {
-    if (++entries > 64) throw new Error('Too many entries');
+    const expectedSize = directory.get(file.name);
+    if (expectedSize === undefined) throw new Error('Unknown entry');
+    directory.delete(file.name);
     if (!/\.txt$/iu.test(file.name)) return;
     if (found) throw new Error('Multiple text files');
     found = true;
-    if ((file.originalSize ?? 0) > WORK_BYTE_LIMIT) {
+    if (
+      expectedSize > WORK_BYTE_LIMIT ||
+      (file.originalSize ?? 0) > WORK_BYTE_LIMIT
+    ) {
       throw new Error('Text too large');
     }
     file.ondata = (error, chunk, final) => {
       if (error) throw error;
       size += chunk.length;
-      if (size > WORK_BYTE_LIMIT) throw new Error('Text too large');
+      if (size > expectedSize || (final && size !== expectedSize)) {
+        throw new Error('Unexpected text size');
+      }
       pieces.push(decoder.decode(chunk, { stream: !final }));
       complete = final;
     };
@@ -200,6 +216,8 @@ export async function decodeWork(bytes: Uint8Array): Promise<string> {
     const end = offset + ZIP_CHUNK;
     archive.push(bytes.subarray(offset, end), end >= bytes.length);
   }
-  if (!complete || !size) throw new Error('Missing or incomplete text');
+  if (directory.size || !complete || !size) {
+    throw new Error('Missing or incomplete text');
+  }
   return pieces.join('');
 }

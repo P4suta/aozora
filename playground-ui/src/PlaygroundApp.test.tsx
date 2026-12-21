@@ -759,6 +759,36 @@ describe('shared PlaygroundApp', () => {
     expect(location.hash).toBe('');
   });
 
+  it('keeps the draft after a failed import and opens a successful retry separately', async () => {
+    const user = userEvent.setup();
+    const url = 'https://example.test/work.zip';
+    const read = vi
+      .fn(async () => '作品')
+      .mockRejectedValueOnce(new Error('Invalid archive'));
+    const adapter = { ...fakeHarness().adapter, archive: { url, read } };
+    render(<PlaygroundApp adapter={adapter} />);
+    const editor = await screen.findByLabelText('Fake editor');
+    fireEvent.input(editor, { target: { value: 'unsaved' } });
+    selectNativeOption('Open Aozora ZIP');
+    const open = await screen.findByRole('button', {
+      name: 'Open in a new document',
+    });
+    const field = screen.getByLabelText('Crime and Punishment ZIP URL');
+    fireEvent.input(field, { target: { value: 'https://example.test/' } });
+    expect(open).toBeDisabled();
+    expect(read).not.toHaveBeenCalled();
+    fireEvent.input(field, { target: { value: url } });
+    await user.click(open);
+    expect(await screen.findByRole('alert')).toHaveTextContent('text file');
+    expect(editor).toHaveValue('unsaved');
+    await user.click(open);
+    expect(read).toHaveBeenLastCalledWith(url, false);
+    expect(await screen.findByDisplayValue('作品')).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: 'Document 1' }));
+    expect(await screen.findByDisplayValue('unsaved')).toBeVisible();
+    expect(location.hash).toBe('');
+  });
+
   it('loads samples, opens help surfaces, and shares only on request', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn(async () => {});

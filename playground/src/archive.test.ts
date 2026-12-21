@@ -2,6 +2,16 @@ import { zipSync } from 'fflate';
 import { expect, it } from 'vitest';
 import * as samples from './samples';
 
+it('rejects a truncated ZIP before opening an intact copy', async () => {
+  const text = Uint8Array.of(0x82, 0xa0);
+  const bytes = zipSync({ 'work.txt': text });
+  const incomplete = new File([bytes.slice(0, -1)], 'work.zip');
+  const original = new File([bytes.slice()], 'work.zip');
+  const opened = await samples.readWork(incomplete).catch(() => null);
+  expect(opened).toBeNull();
+  expect(await samples.readWork(original)).toBe('あ');
+});
+
 it('only loads the bundled archive for the official link', async () => {
   const url =
     'https://www.aozora.gr.jp/cards/000363/files/56656_ruby_74439.zip';
