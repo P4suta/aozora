@@ -112,6 +112,16 @@ const commandLabels: Readonly<Record<string, LocalizedText>> = {
   'aozora.wrap.kagikakko': { ja: '鉤括弧で囲む', en: 'Wrap in 「」' },
   'aozora.wrap.kikkou': { ja: '亀甲括弧で囲む', en: 'Wrap in 〔〕' },
   'aozora.wrap.chuki': { ja: '注記で囲む', en: 'Wrap in ［＃］' },
+  'aozora.export.tex': { ja: 'LaTeX で保存', en: 'Save as LaTeX' },
+  'aozora.export.epub': { ja: 'EPUB で保存', en: 'Save as EPUB' },
+  'aozora.export.pdf': {
+    ja: '文書を印刷または PDF で保存',
+    en: 'Print document or save as PDF',
+  },
+  'aozora.export.txt': {
+    ja: 'Pandoc 用に原文を保存',
+    en: 'Save source for Pandoc',
+  },
   'aozora.import.markdown': {
     ja: '選択した Markdown の見出しと強調を変換',
     en: 'Convert selected Markdown headings and emphasis',

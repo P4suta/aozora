@@ -63,3 +63,23 @@ it('packages a self-contained EPUB with a stored media type first', async () => 
   expect(book.querySelector('img')).toBeNull();
   expect(book.querySelector('body')?.textContent).toContain('図');
 });
+
+it('saves the source for local Pandoc without a ready renderer', async () => {
+  const doc = await testDocument();
+  const source = '雪《ゆき》';
+  let saved = '';
+  const link = doc.defaultView!.HTMLAnchorElement.prototype;
+  const click = link.click;
+  try {
+    link.click = function () {
+      saved = this.download;
+    };
+    expect(controller.exportDocument?.('txt', doc, source)).toBe(true);
+  } finally {
+    link.click = click;
+  }
+  expect(saved).toBe('aozora.txt');
+  expect(await controller.publication('txt', doc, source).text()).toBe(source);
+  expect(controller.exportDocument('epub', doc, source)).toBe(false);
+  expect(controller.exportDocument('pdf', doc, source)).toBe(false);
+});

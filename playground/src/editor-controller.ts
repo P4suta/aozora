@@ -33,6 +33,41 @@ export function publication(
   return new Blob([toLatex(page)], { type: 'application/x-tex' });
 }
 
+export function exportDocument(
+  format: string,
+  doc: Document,
+  source: string,
+  html?: string,
+) {
+  if (format !== 'txt' && html === undefined) return false;
+  if (format === 'pdf') {
+    const frame = doc.createElement('iframe');
+    frame.hidden = true;
+    doc.body.append(frame);
+    const paper = frame.contentDocument!;
+    paper.documentElement.lang = 'ja';
+    paper.title = 'Aozora';
+    paper.body.replaceChildren(exportPage(doc, html!));
+    const printer = frame.contentWindow!;
+    printer.addEventListener('afterprint', () => frame.remove(), {
+      once: true,
+    });
+    printer.print();
+    return true;
+  }
+  if (format !== 'txt' && format !== 'epub' && format !== 'tex') return false;
+  const file = publication(format, doc, format === 'txt' ? source : html!);
+  const link = doc.createElement('a');
+  link.download = `aozora.${format}`;
+  link.href = URL.createObjectURL(file);
+  try {
+    link.click();
+  } finally {
+    doc.defaultView!.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  return true;
+}
+
 export interface EngineAwareEditorController extends EditorController {
   enableEngineFeatures(): void;
   refreshLocale(): void;
@@ -92,6 +127,17 @@ export function createEditor(
       });
     },
     runCommand(commandId: string) {
+      if (commandId.startsWith('aozora.export.')) {
+        const format = commandId.slice('aozora.export.'.length);
+        return exportDocument(
+          format,
+          parent.ownerDocument,
+          view.state.doc.toString(),
+          format === 'txt'
+            ? undefined
+            : view.state.field(parserStateField, false)?.doc?.toHtml(),
+        );
+      }
       return getWrapCommand(commandId)?.(view) ?? false;
     },
     setSetting(settingId: string, enabled: boolean) {
