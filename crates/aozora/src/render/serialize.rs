@@ -1092,6 +1092,56 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires the decision table from just notation-model"]
+    fn ruby_markers_match_lean() {
+        use RubyBaseClass::{Greek, Hiragana, Kanji, Katakana, Latin, Symbol};
+        use RubyPredecessor::{Bar, Boundary, Gaiji, Text};
+        use std::{env, fs};
+
+        let path = env::var_os("AOZORA_RUBY_TABLE").expect("Lean table path");
+        let table = fs::read_to_string(path).expect("Lean marker decisions");
+        let mut rows = table.lines();
+        let scripts = [Kanji, Hiragana, Katakana, Latin, Greek, Symbol];
+        let bases = [
+            ('5', None),
+            ('ヶ', Some(Kanji)),
+            ('あ', Some(Hiragana)),
+            ('ア', Some(Katakana)),
+            ('A', Some(Latin)),
+            ('α', Some(Greek)),
+            ('+', Some(Symbol)),
+        ];
+        for external in [false, true] {
+            for (ch, class) in bases {
+                let mut allocator = Allocator::new();
+                let content = if external {
+                    let code = format!("U+{:04X}", u32::from(ch));
+                    let glyph = allocator.make_gaiji("glyph", Some(&code), false);
+                    let segment = allocator.seg_gaiji(glyph);
+                    allocator.content_segments(&[segment])
+                } else {
+                    allocator.content_plain(&ch.to_string())
+                };
+                let store = allocator.into_store();
+                assert_eq!(content_ruby_base_class(&[content], &store), class);
+                for prev in [Boundary, Bar]
+                    .into_iter()
+                    .chain(scripts.map(Text))
+                    .chain(bases.map(|(_, base)| Gaiji(base)))
+                {
+                    let decision = ruby_needs_bar(&[content], prev, &store);
+                    assert_eq!(
+                        rows.next(),
+                        Some(if decision { "true" } else { "false" }),
+                        "gaiji={external}, base={ch}, predecessor={prev:?}"
+                    );
+                }
+            }
+        }
+        assert_eq!(rows.next(), None);
+    }
+
+    #[test]
     fn ruby_needs_bar_boundaries() {
         let mut a = Allocator::new();
         let uniform = a.content_plain("青梅");
