@@ -50,14 +50,30 @@ theorem trailing_maximal (s : Script) (xs : List (Option Script)) :
       decide_eq_true (all c (List.mem_reverse.mp mem))
     simp [trailing, List.takeWhile_append_of_pos ok]
 
-theorem safe_omission (s : Script) (prev : Script) (xs : List (Option Script))
+def previousClass : Previous → Option Script
+  | .text s => some s
+  | .gaiji s => s
+  | .bar | .boundary => none
+
+theorem safe_omission (s : Script) (prev : Previous) (external : Bool) (xs : List (Option Script))
     (base : List (Option Script)) (all : ∀ c ∈ base, c = some s)
-    (omission : needsBar false (some s) (.text prev) = false) :
-    trailing s (xs ++ [some prev] ++ base) = base := by
-  have h : prev ≠ s := by simpa [needsBar, eq_comm] using omission
+    (omission : needsBar external (some s) prev = false) :
+    trailing s (xs ++ [previousClass prev] ++ base) = base := by
+  have h : previousClass prev ≠ some s := by
+    cases prev <;> simp [needsBar, previousClass] at omission ⊢
+    · exact Ne.symm omission
+    · exact Ne.symm omission.2
   have ok (c) (mem : c ∈ base.reverse) : decide (c = some s) = true :=
     decide_eq_true (all c (List.mem_reverse.mp mem))
   simp [trailing, List.takeWhile_append_of_pos ok, h]
+
+theorem unclassified_omission (external : Bool) (prev : Previous) :
+    needsBar external none prev = false ↔
+      external = true ∧ (prev = .boundary ∨ ∃ k, prev = .text k) := by
+  cases external <;> cases prev <;> simp [needsBar]
+
+theorem adjacent_gaiji (base prev : Option Script) :
+    needsBar true base (.gaiji prev) = true := by simp [needsBar]
 
 example : trailing .kanji [some .kanji, some .kanji] ≠ [some .kanji] := by decide
 
@@ -256,8 +272,15 @@ theorem snapshots (state : α × List α) (operations : List (List (Operation α
 
 end Document
 
+def main : IO Unit := do
+  for external in [false, true] do
+    for base in bases do
+      for prev in predecessors do
+        IO.println (needsBar external base prev)
+
 run_cmd do
-  for name in [``covers, ``trailing_maximal, ``safe_omission, ``PairStream.close_top,
+  for name in [``covers, ``trailing_maximal, ``safe_omission,
+      ``unclassified_omission, ``adjacent_gaiji, ``PairStream.close_top,
       ``PairStream.mismatch, ``PairStream.close_nearest, ``PairStream.unwind_outermost,
       ``forward_window, ``Source.utf8_boundary, ``Source.utf8_progress,
       ``Source.recovery_lossless, ``Source.normalization_preserves,
@@ -270,9 +293,3 @@ run_cmd do
       for ax in ← Lean.collectAxioms name do
         unless [``propext, ``Quot.sound, ``Classical.choice].contains ax do
           throwError "{name} depends on unproved axiom: {ax}"
-
-def main : IO Unit := do
-  for external in [false, true] do
-    for base in bases do
-      for prev in predecessors do
-        IO.println (needsBar external base prev)
