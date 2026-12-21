@@ -12,6 +12,11 @@ function placeholders(value: string): string[] {
     .sort();
 }
 
+it('announces that collaboration opens another window', () => {
+  expect(message('en', 'coedit')).toBe('Co-edit in a new window');
+  expect(message('ja', 'coedit')).toBe('別ウィンドウで共同編集');
+});
+
 it('explains where the guest document is saved', () => {
   expect(message('en', 'guestEditing')).toBe(
     'Only the host window saves edits.',
