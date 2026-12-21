@@ -100,6 +100,47 @@ test.describe('desktop authoring workspace', () => {
     expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
   });
 
+  test('follows long text in both writing directions', async ({ page }) => {
+    await replaceEditor(page, '本を読む。\n'.repeat(150));
+    const preview = page.locator('.playground-preview-host');
+    const editor = page.locator('.cm-scroller');
+    await expect
+      .poll(() => preview.evaluate((p) => p.scrollTop))
+      .toBeGreaterThan(0);
+    await page.getByRole('radio', { name: 'Vertical' }).click();
+    await expect
+      .poll(() => preview.evaluate((p) => p.scrollLeft))
+      .toBeLessThan(0);
+    await preview.evaluate((p) => {
+      p.scrollLeft = 0;
+    });
+    await expect.poll(() => editor.evaluate((e) => e.scrollTop)).toBe(0);
+  });
+
+  test('restores both documents and shares only the active text', async ({
+    page,
+  }) => {
+    await replaceEditor(page, 'local draft');
+    await page.getByRole('button', { name: 'Sample' }).click();
+    await page.getByRole('option', { name: 'New document' }).click();
+    await replaceEditor(page, 'shared text');
+    await page.getByRole('radio', { name: 'Vertical' }).click();
+    await page.waitForTimeout(PREFERENCES_SAVE_DELAY_MS);
+    await page.reload();
+    await expect(page.locator('.cm-content')).toContainText('shared text');
+    await page.getByRole('tab', { name: 'Document 1' }).click();
+    await expect(page.locator('.cm-content')).toContainText('local draft');
+    await page.getByRole('tab', { name: 'Document 2' }).click();
+    await expect(page.locator('.cm-content')).toContainText('shared text');
+    expect(new URL(page.url()).hash).toBe('');
+    await page.getByRole('button', { name: 'Share' }).click();
+    const hash = new URLSearchParams(new URL(page.url()).hash.slice(1));
+    expect(hash.get('vertical')).toBe('1');
+    const src = hash.get('src') ?? '';
+    expect(LZString.decompressFromEncodedURIComponent(src)).toBe('shared text');
+    await expectNoAxeViolations(page);
+  });
+
   test('switches all layouts and jumps through the persistent outline', async ({
     page,
   }) => {

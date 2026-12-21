@@ -22,6 +22,7 @@ env:
 
 jobs:
   qualify:
+    name: qualify
     runs-on: ubuntu-latest
     outputs:
       release-branch: ${{ steps.detect.outputs.release-branch }}
@@ -37,23 +38,25 @@ jobs:
           same-repo: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
 
   rust:
+    name: rust
     needs: qualify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just lefthook cargo:cargo-nextest
+          install_args: rust@1.100.1 just lefthook cargo:cargo-nextest
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ci-rust
       - run: just ci-rust
 
   web:
+    name: web
     needs: qualify
     runs-on: ubuntu-latest
     container:
@@ -67,18 +70,18 @@ jobs:
         with:
           persist-credentials: false
       - name: Install native C toolchain
-        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
           install_args: zig
       - name: Align browser home ownership
         run: chown "$(id -u):$(id -g)" "${HOME}"
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just bun node cargo:wasm-pack npm:binaryen
+          install_args: rust@1.100.1 just bun node cargo:wasm-pack npm:binaryen
         env:
           CRATE_CC_NO_DEFAULTS: "1"
           CFLAGS_x86_64_unknown_linux_gnu: -O3 -ffunction-sections -fdata-sections -fPIC -m64
@@ -125,56 +128,60 @@ jobs:
           if-no-files-found: ignore
 
   bindings:
+    name: bindings
     needs: qualify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just node go npm:binaryen
+          install_args: rust@1.100.1 just node go npm:binaryen
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ci-bindings
       - run: just ci-bindings
 
   repo:
+    name: repo
     needs: qualify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
           install_args: >-
-            rust@1.99.1 just actionlint shellcheck zizmor github:crate-ci/typos
+            rust@1.100.1 just actionlint shellcheck zizmor github:crate-ci/typos
             cargo:cargo-deny cargo:cargo-audit cargo:cargo-shear uv pipx:reuse
       - run: just ci-repo
 
   rust-contracts:
+    name: rust-contracts
     needs: qualify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just cargo:cargo-nextest tree-sitter npm:quicktype node go
+          install_args: rust@1.100.1 just cargo:cargo-nextest tree-sitter npm:quicktype node go
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ci-rust-contracts
       - run: just ci-rust-contracts
 
   release:
+    name: release
     needs: qualify
     runs-on: ubuntu-latest
     steps:
@@ -182,12 +189,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
           install_args: >-
-            rust@1.99.1 just cargo:cargo-semver-checks cargo:wasm-pack
+            rust@1.100.1 just cargo:cargo-semver-checks cargo:wasm-pack
             node npm:binaryen
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -197,23 +204,25 @@ jobs:
         run: just ci-release
 
   rust-lint:
+    name: rust-lint
     needs: qualify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just taplo github:crate-ci/typos
+          install_args: rust@1.100.1 just taplo github:crate-ci/typos
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ci-rust-lint
       - run: just ci-rust-lint
 
   msrv:
+    name: msrv
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -237,32 +246,34 @@ jobs:
         run: cargo check --locked -p aozora-extism --all-targets
 
   wasm-test:
+    name: wasm-test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just
+          install_args: rust@1.100.1 just
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ci-wasm-test
       - run: just test-wasm
 
   pandoc-smoke:
+    name: pandoc-smoke
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just pandoc
+          install_args: rust@1.100.1 just pandoc
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ci-pandoc
@@ -280,9 +291,10 @@ jobs:
         with:
           persist-credentials: false
       - id: toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        # SAFETY: ADR-0034 checks the explicit toolchain input for Python builds.
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # zizmor: ignore[superfluous-actions]
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
@@ -294,6 +306,7 @@ jobs:
         run: bash scripts/smoke-py.sh
 
   commitlint:
+    name: commitlint
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate[bot]'
     runs-on: ubuntu-latest
     steps:
@@ -301,9 +314,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
           install_args: github:crate-ci/committed
       - env:
@@ -312,11 +325,12 @@ jobs:
         run: git rev-list --no-merges "$BASE_SHA..$HEAD_SHA" | xargs -rn1 committed
 
   release-gate:
+    name: release-gate
     needs: qualify
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
-      pull-requests: read
+      pull-requests: read # SAFETY: The release gate reads approval labels under ADR-0042.
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -336,21 +350,23 @@ jobs:
     name: codeql (${{ matrix.language }})
     runs-on: ubuntu-latest
     permissions:
-      actions: read
+      actions: read # SAFETY: CodeQL reads workflow metadata to associate the analysis with the run.
       contents: read
-      security-events: write
+      security-events: write # SAFETY: Only the CodeQL job may submit analysis results.
     strategy:
       fail-fast: false
       matrix:
         language: [rust, python, javascript-typescript, actions]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea  # v4.39.4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: none
           config-file: ./.github/codeql/codeql-config.yml
-      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea  # v4.39.4
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
         with:
           category: "/language:${{ matrix.language }}"
 
@@ -360,9 +376,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: write # SAFETY: Only dependency review may publish its findings on the pull request.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       # Dependency review exceptions follow docs/adr/dependency-license-policy.md.
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec  # v5.0.1

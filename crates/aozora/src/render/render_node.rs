@@ -329,10 +329,11 @@ fn render_forward_semantic<W: Write>(
         ForwardAttr::SubScript => ("sub", "</sub>"),
         ForwardAttr::SmallScript(_)
         | ForwardAttr::Framed(_)
+        | ForwardAttr::Gothic
         | ForwardAttr::Horizontal
         | ForwardAttr::Caption
         | ForwardAttr::FontSizeAbsolute(_) => ("span", "</span>"),
-        ForwardAttr::Bold | ForwardAttr::Gothic => ("b", "</b>"),
+        ForwardAttr::Bold => ("b", "</b>"),
         ForwardAttr::Bouten { .. }
         | ForwardAttr::CombineUpright
         | ForwardAttr::FontSize(_)
@@ -720,28 +721,19 @@ mod tests {
 
     #[test]
     fn forward_semantic_selects_element_per_attr() {
-        let mut a = Allocator::new();
-        let mut cases: Vec<(Node, &'static str)> = Vec::new();
-        for (attr, tag) in [
-            (ForwardAttr::Italic, "i"),
-            (ForwardAttr::SuperScript, "sup"),
-            (ForwardAttr::SubScript, "sub"),
-            (ForwardAttr::Horizontal, "span"),
-            (ForwardAttr::Gothic, "b"),
-            (ForwardAttr::Bold, "b"),
+        for (attr, tag, slug) in [
+            (ForwardAttr::Italic, "i", "shatai"),
+            (ForwardAttr::SuperScript, "sup", "uwatsuki"),
+            (ForwardAttr::SubScript, "sub", "shitatsuki"),
+            (ForwardAttr::Horizontal, "span", "yokogumi"),
+            (ForwardAttr::Gothic, "span", "goshikku"),
+            (ForwardAttr::Bold, "b", "futoji"),
         ] {
+            let mut a = Allocator::new();
             let t = a.content_plain("字");
             let node = a.forward_format(attr, t, ForwardOrigin::SelfContained);
-            cases.push((node, tag));
-        }
-        let store = a.into_store();
-        for (node, tag) in cases {
-            let out = html(node, &store);
-            let open = format!("<{tag} ");
-            let close = format!("</{tag}>");
-            assert!(out.starts_with(&open), "element open for {tag}: {out}");
-            assert!(out.ends_with(&close), "element close for {tag}: {out}");
-            assert!(out.contains("字"), "target text for {tag}: {out}");
+            let expected = format!(r#"<{tag} class="aozora-{slug}">字</{tag}>"#);
+            assert_eq!(html(node, &a.into_store()), expected);
         }
     }
 

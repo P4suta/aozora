@@ -47,6 +47,7 @@ export interface PlaygroundCommand {
 
 export interface PlaygroundSetting {
   readonly id: string;
+  readonly shareKey?: string;
   readonly label: LocalizedText;
   readonly description: LocalizedText;
   readonly defaultValue: boolean;
@@ -76,6 +77,7 @@ export interface PlaygroundProduct {
 }
 
 export interface EditorController {
+  syncScroll?(preview: HTMLElement, direction: WritingDirection): () => void;
   setValue(value: string): void;
   focus(): void;
   revealRange(range: TextRange): void;
@@ -90,6 +92,7 @@ export interface PreviewController {
 }
 
 export interface AnalyzeContext {
+  readonly locale?: Locale;
   readonly revision: number;
   readonly signal: AbortSignal;
 }

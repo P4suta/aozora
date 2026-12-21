@@ -235,20 +235,24 @@ fn unknown_target_message(target: &str, lang: &LanguageIdentifier) -> String {
     msg
 }
 
-fn write_table<I>(out: &mut dyn Write, title: &str, blurb: &str, rows: I) -> Result<()>
-where
-    I: IntoIterator<Item = (&'static str, &'static str)>,
-{
-    writeln!(out, "{title} — {blurb}").context("write section header")?;
+fn kinds_table(rows: impl IntoIterator<Item = (&'static str, &'static str)>) -> Table {
     let mut table = Table::new();
     table
-        .load_preset(UTF8_FULL)
+        .load_style(UTF8_FULL)
         .set_content_arrangement(ContentArrangement::Dynamic)
         .set_header(vec!["wire tag", "summary"]);
     for (tag, summary) in rows {
         table.add_row(vec![tag, summary]);
     }
-    writeln!(out, "{table}\n").context("write table")?;
+    table
+}
+
+fn write_table<I>(out: &mut dyn Write, title: &str, blurb: &str, rows: I) -> Result<()>
+where
+    I: IntoIterator<Item = (&'static str, &'static str)>,
+{
+    writeln!(out, "{title} — {blurb}").context("write section header")?;
+    writeln!(out, "{}\n", kinds_table(rows)).context("write table")?;
     Ok(())
 }
 
@@ -464,6 +468,16 @@ fn levenshtein(a: &str, b: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kinds_table_preserves_utf8_borders_and_wide_text() {
+        let mut table = kinds_table([("ruby", "親文字")]);
+        assert_eq!(table.column_count(), 2);
+        assert_eq!(table.row_count(), 1);
+        let display = table.to_string();
+        assert!(display.starts_with('┌') && display.ends_with('┘'));
+        assert!(display.contains("│ ruby") && display.contains("┆ 親文字"));
+    }
 
     #[test]
     fn output_format_resolve_auto_on_terminal_is_human() {

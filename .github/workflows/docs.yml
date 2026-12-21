@@ -12,7 +12,7 @@ on:
 
 permissions:
   contents: read
-  actions: read
+  actions: read # SAFETY: ADR-0051 requires read access to the qualified run's artifacts.
 
 concurrency:
   group: pages
@@ -27,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.commit || github.sha }}
           fetch-depth: 2
       - id: detect
@@ -58,14 +59,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.commit || github.sha }}
           fetch-depth: 1
 
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 bun node cargo:wasm-pack npm:binaryen just
+          install_args: rust@1.100.1 bun node cargo:wasm-pack npm:binaryen just
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2
         with:
@@ -96,12 +98,12 @@ jobs:
           set -euo pipefail
           mkdir -p site
           mkdir -p site/api
-          cp -r target/doc/. site/api/
+          cp -R target/doc/. site/api/
           mkdir -p site/playground
           if [[ "$MODE" == release ]]; then
-            cp -r qualified/playground/. site/playground/
+            cp -R qualified/playground/. site/playground/
           else
-            cp -r playground/dist/. site/playground/
+            cp -R playground/dist/. site/playground/
           fi
           cat > site/api/index.html <<'HTML'
           <!doctype html>
@@ -123,7 +125,7 @@ jobs:
           # Disable Jekyll's exclusion of paths beginning with underscores.
           touch site/.nojekyll
 
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           path: site
 
@@ -132,8 +134,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      pages: write
-      id-token: write
+      pages: write # SAFETY: Only the deployment job may publish the assembled site under ADR-0051.
+      id-token: write # SAFETY: Pages verifies the deployment identity under ADR-0051.
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

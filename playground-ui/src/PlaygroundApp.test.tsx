@@ -743,6 +743,22 @@ describe('shared PlaygroundApp', () => {
     expect(harness.destroyEditor).toHaveBeenCalledTimes(1);
   });
 
+  it('switches documents before autosave without changing the URL', async () => {
+    const user = userEvent.setup();
+    render(<PlaygroundApp adapter={fakeHarness().adapter} />);
+    const editor = await screen.findByLabelText('Fake editor');
+    fireEvent.input(editor, { target: { value: 'unsaved' } });
+    selectNativeOption('New document');
+    const blank = await screen.findByLabelText('Fake editor');
+    expect(blank).toHaveValue('');
+    fireEvent.input(blank, { target: { value: 'another' } });
+    await user.click(screen.getByRole('tab', { name: 'Document 1' }));
+    expect(await screen.findByDisplayValue('unsaved')).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: 'Document 2' }));
+    expect(await screen.findByDisplayValue('another')).toBeVisible();
+    expect(location.hash).toBe('');
+  });
+
   it('loads samples, opens help surfaces, and shares only on request', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn(async () => {});

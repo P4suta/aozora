@@ -182,6 +182,7 @@ export const aozoraPlaygroundAdapter: PlaygroundAdapter = {
   settings: [
     {
       id: 'halfWidthConversion',
+      shareKey: 'convert',
       label: {
         ja: '半角→全角の即時変換',
         en: 'Instant half-width → full-width',
@@ -194,6 +195,7 @@ export const aozoraPlaygroundAdapter: PlaygroundAdapter = {
     },
     {
       id: 'gaijiInlayHints',
+      shareKey: 'inlay',
       label: { ja: '外字インレイヒント', en: 'Gaiji inlay hints' },
       description: {
         ja: '外字注記の後ろに解決された文字を表示します。',
