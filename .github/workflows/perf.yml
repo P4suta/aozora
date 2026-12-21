@@ -16,6 +16,8 @@ jobs:
     name: perf-gate
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      CLANG_PATH: /usr/bin/clang
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,4 +32,4 @@ jobs:
         with:
           key: scheduled-perf
       - name: Instruction-count perf gate
-        run: just perf-gate
+        run: just ci-perf
