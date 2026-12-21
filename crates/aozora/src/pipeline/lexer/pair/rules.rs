@@ -9,19 +9,18 @@ pub(crate) fn nearest_bracket<K: Eq + Copy, S>(stack: &[(K, S)], bracket: K) -> 
     None
 }
 
-pub(crate) fn outermost_bracket<K: Eq + Copy, S>(stack: &[(K, S)], bracket: K) -> Option<usize> {
-    let mut depth = 0;
-    while depth < stack.len() && stack[depth].0 != bracket {
-        depth += 1;
-    }
-    (depth < stack.len()).then_some(depth)
+pub(crate) fn retained_depth<K: Eq + Copy, S>(stack: &[(K, S)], bracket: K) -> usize {
+    stack
+        .iter()
+        .position(|(kind, _)| *kind == bracket)
+        .unwrap_or(stack.len())
 }
 
 /// `mutants::skip` applies because host tests omit Kani proofs.
 #[cfg(kani)]
 #[cfg_attr(test, mutants::skip)]
 mod proofs {
-    use super::{nearest_bracket, outermost_bracket};
+    use super::{nearest_bracket, retained_depth};
 
     #[kani::proof]
     #[kani::unwind(9)]
@@ -32,11 +31,9 @@ mod proofs {
         kani::assume(len <= frames.len());
         let stack = &frames[..len];
         let nearest = nearest_bracket(stack, true);
-        let outermost = outermost_bracket(stack, true);
-        let retained = outermost.unwrap_or(len);
-        if let Some(index) = outermost {
-            assert!(index < len && stack[index].0);
-        }
+        let retained = retained_depth(stack, true);
+        assert!(retained <= len);
+        assert!(retained == len || stack[retained].0);
         if let Some(index) = nearest {
             assert!(index < len && stack[index].0);
         }
@@ -58,7 +55,7 @@ mod proofs {
 #[cfg(kani)]
 #[cfg_attr(test, mutants::skip)]
 mod rejecting_controls {
-    use super::{nearest_bracket, outermost_bracket};
+    use super::{nearest_bracket, retained_depth};
 
     #[kani::proof]
     #[kani::unwind(4)]
@@ -71,20 +68,24 @@ mod rejecting_controls {
     #[kani::unwind(4)]
     fn keep_bracket_across_newline() {
         let stack = [(false, ()), (true, ()), (true, ())];
-        assert!(outermost_bracket(&stack, true) == Some(2));
+        assert!(retained_depth(&stack, true) == 2);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::outermost_bracket;
+    use std::array;
+
+    use super::retained_depth;
 
     #[test]
-    fn notation_rule_boundaries_require_an_existing_bracket() {
-        let stack = [(false, ()), (true, ()), (true, ())];
-        assert_eq!(outermost_bracket(&stack[..0], true), None);
-        assert_eq!(outermost_bracket(&stack[..1], true), None);
-        assert_eq!(outermost_bracket(&stack, true), Some(1));
-        assert_eq!(outermost_bracket(&stack, false), Some(0));
+    fn newline_retains_exactly_the_frames_before_the_first_bracket() {
+        for mask in 0..=u8::MAX {
+            let stack = array::from_fn::<_, 8, _>(|index| (mask & (1 << index) != 0, ()));
+            for len in 0..=stack.len() {
+                let expected = (mask.trailing_zeros() as usize).min(len);
+                assert_eq!(retained_depth(&stack[..len], true), expected);
+            }
+        }
     }
 }
