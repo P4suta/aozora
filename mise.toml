@@ -50,6 +50,7 @@ tree-sitter = "0.27.2"
 "cargo:cargo-mutants" = "27.1.0"
 "cargo:cargo-shear" = "1.14.1"
 "cargo:kani-verifier" = { version = "0.68.0", os = ["linux", "macos"] }
+lean = { version = "4.34.1", os = ["linux", "macos"], strip_components = 1, bin_path = "bin" }
 uv = "0.13.9"
 "pipx:reuse" = "6.3.0"
 "npm:quicktype" = "26.0.0"
