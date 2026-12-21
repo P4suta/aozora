@@ -6,6 +6,32 @@ use std::path::Path;
 use std::process::Command;
 
 #[test]
+fn release_uses_the_locked_lean_github_backend() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |file| {
+        fs::read_to_string(root.join(file))
+            .expect("tool manifest")
+            .parse::<toml::Table>()
+            .expect("valid TOML")
+    };
+    let tool = "github:leanprover/lean4";
+    let manifest = read("mise.toml");
+    let request = manifest["tools"].get(tool);
+    assert!(request.is_some());
+    let version = &request.expect("tool request")["version"];
+    let lock = read("mise.lock");
+    let entries = lock["tools"][tool].as_array().expect("locked releases");
+    assert_ne!(entries.as_slice(), []);
+    for entry in entries {
+        assert_eq!(entry["backend"].as_str(), Some(tool));
+        assert_eq!(&entry["version"], version);
+    }
+    let workflow = fs::read_to_string(root.join(".github/workflows/release-ready.yml"))
+        .expect("release workflow");
+    assert!(workflow.split_whitespace().any(|word| word == tool));
+}
+
+#[test]
 fn contract_gate_runs_notation_regressions() {
     let output = Command::new("just")
         .arg("--justfile")
