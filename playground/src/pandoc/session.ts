@@ -1,4 +1,5 @@
 import { pandocCommands, writers } from './catalog';
+import { releaseSession } from './menu';
 
 export interface WriterRequest {
   module: WebAssembly.Module;
@@ -13,7 +14,9 @@ export function connect(worker: Channel, module: WebAssembly.Module) {
   let complete: ((file?: Blob) => void) | undefined;
   let closed = false;
   const close = () => {
+    if (closed) return;
     closed = true;
+    releaseSession(client);
     worker.terminate();
     complete?.();
   };
@@ -23,7 +26,7 @@ export function connect(worker: Channel, module: WebAssembly.Module) {
   });
   worker.addEventListener('error', close);
   worker.addEventListener('messageerror', close);
-  return {
+  const client = {
     commands: () => pandocCommands(true),
     extension: (name: string) => writers.get(name),
     busy: () => Boolean(complete),
@@ -48,4 +51,5 @@ export function connect(worker: Channel, module: WebAssembly.Module) {
       });
     },
   };
+  return client;
 }

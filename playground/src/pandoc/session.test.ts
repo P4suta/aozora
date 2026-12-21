@@ -1,5 +1,24 @@
 import { expect, it } from 'vitest';
+import { selectSession, session } from './menu';
 import { connect } from './session';
+
+it('releases the failed Pandoc session without clearing its replacement', () => {
+  const worker = () =>
+    Object.assign(new EventTarget(), { postMessage() {}, terminate() {} });
+  const first = worker();
+  const second = worker();
+  const replacement = connect(second, {} as WebAssembly.Module);
+  try {
+    selectSession(connect(first, {} as WebAssembly.Module));
+    selectSession(replacement);
+    first.dispatchEvent(new Event('error'));
+    expect(session).toBe(replacement);
+    second.dispatchEvent(new Event('messageerror'));
+    expect(session).toBeUndefined();
+  } finally {
+    selectSession();
+  }
+});
 
 it('prevents simultaneous Pandoc exports and cancels pending output', async () => {
   let count = 0;

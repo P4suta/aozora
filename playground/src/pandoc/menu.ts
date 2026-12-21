@@ -15,6 +15,10 @@ export function selectSession(next?: ReturnType<typeof connect>) {
   session = next;
 }
 
+export function releaseSession(stopped: ReturnType<typeof connect>) {
+  if (session === stopped) session = undefined;
+}
+
 export function availableWriters() {
   return session && !session.closed() ? session.commands() : [picker];
 }
