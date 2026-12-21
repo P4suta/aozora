@@ -1093,6 +1093,28 @@ mod tests {
     }
 
     #[test]
+    fn upright_forward_formats_do_not_consume_opening_markers() {
+        let glyph = "※［＃ローマ数字1、1-13-21］";
+        let inline = "12［＃「12」は縦中横］";
+        let prefix = format!("［＃縦中横］{glyph}{inline}");
+        let open = crate::parse(prefix.as_str()).expect("input").snapshot();
+        assert_eq!(open.to_source(), prefix);
+
+        let input = format!("{prefix}［＃縦中横終わり］");
+        let pair = crate::parse(input.as_str()).expect("input").snapshot();
+        assert_eq!(
+            pair.nodes()
+                .first()
+                .and_then(|node| pair.slice(node.span())),
+            Some(input.as_str())
+        );
+        assert_eq!(
+            pair.to_source(),
+            input.replace("ローマ数字1", "「ローマ数字1」")
+        );
+    }
+
+    #[test]
     fn generic_upright_markers_do_not_disable_paired_serialization() {
         let pair = "［＃縦中横］※［＃ローマ数字1、1-13-21］［＃縦中横終わり］";
         for prefix in [
