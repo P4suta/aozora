@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@aozora/playground-ui": "file:../playground-ui",
+    "@bjorn3/browser_wasi_shim": "0.4.2",
     "@codemirror/autocomplete": "^6.20.3",
     "@codemirror/commands": "^6.10.4",
     "@codemirror/language": "^6.12.4",
