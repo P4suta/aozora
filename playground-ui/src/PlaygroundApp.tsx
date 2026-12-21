@@ -57,12 +57,14 @@ import {
 import { formatMessage, message } from './catalog';
 import { copyShareUrl, readSharedSource, ShareUrlTooLongError } from './share';
 import {
+  editDocument,
   loadDraft,
   loadPreferences,
   loadSettingValues,
   saveDraft,
   savePreferences,
   saveSettingValues,
+  sharedEditorFlags,
   type UserPreferences,
 } from './storage';
 import type {
@@ -240,6 +242,7 @@ const scrollAreaStyle = style({
   display: 'flex',
   flexDirection: 'column',
   flexGrow: 1,
+  margin: 0,
   minHeight: 0,
   overflow: 'auto',
   padding: 12,
@@ -500,6 +503,8 @@ function usePersistentEditor({
 
   useEffect(() => {
     if (!enabled) return;
+    const initialValue =
+      revision === 0 ? initialValueRef.current : latestValueRef.current;
     let disposed = false;
     let secondFrame = 0;
     let timer = 0;
@@ -517,9 +522,7 @@ function usePersistentEditor({
     };
     const mountEditor = () => {
       void Promise.resolve()
-        .then(() =>
-          adapter.createEditor(host, initialValueRef.current, onChange),
-        )
+        .then(() => adapter.createEditor(host, initialValue, onChange))
         .then((controller) => {
           ownedController = controller;
           if (disposed) {
@@ -648,13 +651,13 @@ function OutlineList({
     return <div className={emptyStyle}>{message(locale, 'outlineEmpty')}</div>;
   }
   return (
-    <div className={scrollAreaStyle} role="list">
+    <ul className={scrollAreaStyle}>
       {entries.map((entry) => (
-        <div
+        // biome-ignore lint/a11y/useAriaPropsSupportedByRole: WAI-ARIA 1.2 supports listitem at https://www.w3.org/TR/wai-aria-1.2/#aria-level
+        <li
           aria-level={Math.max(1, entry.level)}
           className={outlineItemStyle}
           key={`${entry.level}:${entry.text}:${entry.range?.start ?? 'none'}:${entry.range?.end ?? 'none'}`}
-          role="listitem"
         >
           <ActionButton
             aria-label={formatMessage(locale, 'outlineEntryLabel', {
@@ -670,9 +673,9 @@ function OutlineList({
           >
             {`${'　'.repeat(Math.max(0, entry.level - 1))}${entry.text}`}
           </ActionButton>
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -1149,7 +1152,11 @@ function LayoutControl({
 
 export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   const boot = useMemo(() => initialSource(adapter), [adapter]);
-  const [source, setSource] = useState(boot.source);
+  const [documents, setDocuments] = useState(() => ({
+    active: 0,
+    texts: [boot.source] as readonly string[],
+  }));
+  const source = documents.texts[documents.active] ?? '';
   const [preferences, setPreferences] = useState(loadPreferences);
   const [settingValues, setSettingValues] = useState(() =>
     loadSettingValues(adapter.product.id, adapter.settings),
@@ -1191,7 +1198,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
 
   const onEditorChange = useCallback((value: string) => {
     setSelectedSample(null);
-    setSource(value);
+    setDocuments((current) => editDocument(current, value));
   }, []);
 
   const onEditorError = useCallback(() => {
@@ -1363,7 +1370,9 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
     const abort = new AbortController();
     const pending = globalThis.setTimeout(() => {
       Promise.resolve()
-        .then(() => adapter.analyze(source, { revision, signal: abort.signal }))
+        .then(() =>
+          adapter.analyze(source, { locale, revision, signal: abort.signal }),
+        )
         .then((result) => {
           if (abort.signal.aborted || revision !== revisionRef.current) return;
           setAnalysis(result);
@@ -1499,14 +1508,19 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
       const sample = adapter.samples.find((candidate) => candidate.id === id);
       if (!sample) return;
       setSelectedSample(id);
-      setSource(sample.source);
+      setDocuments((current) => editDocument(current, sample.source));
       ToastQueue.positive(message(locale, 'sampleLoaded'));
     },
     [adapter.samples, locale],
   );
 
   const share = useCallback(() => {
-    copyShareUrl(source).then(
+    const flags = sharedEditorFlags(
+      preferences.writingDirection,
+      adapter.settings,
+      settingValues,
+    );
+    copyShareUrl(source, flags).then(
       () => ToastQueue.positive(message(locale, 'shareCopied')),
       (error: unknown) =>
         ToastQueue.negative(
@@ -1518,7 +1532,13 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           ),
         ),
     );
-  }, [locale, source]);
+  }, [
+    adapter.settings,
+    locale,
+    preferences.writingDirection,
+    settingValues,
+    source,
+  ]);
 
   const menuAction = useCallback(
     (key: React.Key) => {

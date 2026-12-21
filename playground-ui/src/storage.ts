@@ -172,6 +172,35 @@ export function saveDraft(productId: string, source: string): boolean {
   return write(`${DRAFT_PREFIX}${productId}`, source);
 }
 
+export interface Documents {
+  readonly active: number;
+  readonly texts: readonly string[];
+}
+
+export function openDocument(current: Documents, text: string): Documents {
+  const found = text ? current.texts.indexOf(text) : -1;
+  if (found >= 0) return { ...current, active: found };
+  return { active: current.texts.length, texts: [...current.texts, text] };
+}
+
+export function editDocument(current: Documents, text: string): Documents {
+  const texts = [...current.texts];
+  texts[current.active] = text;
+  return { ...current, texts };
+}
+
+export function restoreDocuments(
+  saved: Documents,
+  initial: Documents,
+  current: Documents,
+): Documents {
+  if (current === initial) return saved;
+  return {
+    active: saved.texts.length + current.active,
+    texts: [...saved.texts, ...current.texts],
+  };
+}
+
 export function loadSettingValues(
   productId: string,
   settings: readonly PlaygroundSetting[],

@@ -91,6 +91,7 @@ export interface PreviewController {
 }
 
 export interface AnalyzeContext {
+  readonly locale?: Locale;
   readonly revision: number;
   readonly signal: AbortSignal;
 }
