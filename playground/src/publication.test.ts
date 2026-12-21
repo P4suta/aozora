@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from 'fflate';
 import { expect, it } from 'vitest';
 import * as controller from './editor-controller';
 
@@ -25,4 +26,40 @@ it('exports ruby and literal TeX controls without external resources', async () 
   );
   expect(latex).toContain('図');
   expect(latex).not.toContain('remote');
+});
+
+it('packages a self-contained EPUB with a stored media type first', async () => {
+  const doc = await testDocument();
+  const file = controller.publication(
+    'epub',
+    doc,
+    '<h1>A &amp; B</h1><p>雨<br><ruby>字<rt>じ</rt></ruby></p><img src="external" alt="図">',
+  );
+  expect(file.type).toBe('application/epub+zip');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  expect(bytes[8]).toBe(0);
+  expect(strFromU8(bytes.slice(30, 58))).toBe('mimetypeapplication/epub+zip');
+  const entries = unzipSync(bytes);
+  const parse = (name: string) => {
+    const parser = new doc.defaultView!.DOMParser();
+    const xml = parser.parseFromString(
+      strFromU8(entries[name]),
+      'application/xml',
+    );
+    expect(xml.querySelector('parsererror')).toBeNull();
+    return xml;
+  };
+  expect(
+    parse('META-INF/container.xml')
+      .querySelector('rootfile')
+      ?.getAttribute('full-path'),
+  ).toBe('package.opf');
+  expect(
+    parse('package.opf').querySelector('itemref')?.getAttribute('idref'),
+  ).toBe('book');
+  expect(parse('nav.xhtml').querySelector('a')?.textContent).toBe('A & B');
+  const book = parse('book.xhtml');
+  expect(book.querySelector('rt')?.textContent).toBe('じ');
+  expect(book.querySelector('img')).toBeNull();
+  expect(book.querySelector('body')?.textContent).toContain('図');
 });

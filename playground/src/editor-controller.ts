@@ -17,16 +17,19 @@ import {
 } from './editor';
 import { aozoraInlayHints } from './editor/inlayHints';
 import { halfToFullWidthFilter } from './editor/onType';
+import { epub } from './epub';
 import { exportPage, toLatex } from './printable';
 
 export function publication(
-  format: 'txt' | 'tex',
+  format: 'txt' | 'tex' | 'epub',
   doc: Document,
   content: string,
 ) {
   if (format === 'txt')
     return new Blob([content], { type: 'text/plain;charset=utf-8' });
   const page = exportPage(doc, content);
+  if (format === 'epub')
+    return epub(page, new doc.defaultView!.XMLSerializer());
   return new Blob([toLatex(page)], { type: 'application/x-tex' });
 }
 
