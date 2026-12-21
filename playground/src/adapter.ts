@@ -112,6 +112,14 @@ const commandLabels: Readonly<Record<string, LocalizedText>> = {
   'aozora.wrap.kagikakko': { ja: '鉤括弧で囲む', en: 'Wrap in 「」' },
   'aozora.wrap.kikkou': { ja: '亀甲括弧で囲む', en: 'Wrap in 〔〕' },
   'aozora.wrap.chuki': { ja: '注記で囲む', en: 'Wrap in ［＃］' },
+  'aozora.import.markdown': {
+    ja: '選択した Markdown の見出しと強調を変換',
+    en: 'Convert selected Markdown headings and emphasis',
+  },
+  'aozora.import.rst': {
+    ja: '選択した reStructuredText（RST）の見出しと強調を変換',
+    en: 'Convert selected reStructuredText (RST) headings and emphasis',
+  },
 };
 
 const commandShortcuts: Readonly<Record<string, string>> = {

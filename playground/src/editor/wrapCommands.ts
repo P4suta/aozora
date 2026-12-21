@@ -63,6 +63,21 @@ const SHAPE_BY_ID: Record<string, WrapShape> = Object.fromEntries(
 );
 
 export function getWrapCommand(id: string): Command | null {
+  if (id === 'aozora.import.markdown' || id === 'aozora.import.rst') {
+    const format = id === 'aozora.import.markdown' ? 'markdown' : 'rst';
+    return (view) => {
+      const { from, to } = view.state.selection.main;
+      const selected = view.state.sliceDoc(from, to);
+      const insert = importSelection(format, selected);
+      if (insert === selected) return false;
+      view.dispatch({
+        changes: { from, to, insert },
+        selection: { anchor: from, head: from + insert.length },
+        userEvent: 'input.paste',
+      });
+      return true;
+    };
+  }
   const shape = SHAPE_BY_ID[id];
   return shape ? wrapCommand(shape) : null;
 }
@@ -84,3 +99,55 @@ export const aozoraWrapKeymap: KeyBinding[] = [
     preventDefault: true,
   },
 ];
+
+function marked(style: string, text: string) {
+  return `［＃${style}］${text}［＃${style}終わり］`;
+}
+
+export function importSelection(format: 'markdown' | 'rst', text: string) {
+  const lines = text.split('\n');
+  const output: string[] = [];
+  const styles: string[] = [];
+  let fence = '';
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    if (fence) {
+      if (
+        line.trim().startsWith(fence) &&
+        !line.trim().replaceAll(fence[0], '')
+      )
+        fence = '';
+      output.push(line);
+      continue;
+    }
+    const opening = format === 'markdown' && /^ {0,3}(```+|~~~+)/.exec(line);
+    if (opening) fence = opening[1];
+    if (fence || /^(?: {4}|\t)|[`\\]/.test(line)) {
+      output.push(line);
+      continue;
+    }
+    const heading =
+      format === 'markdown' && /^ {0,3}(#{1,3})[ \t]+(\S.*)$/.exec(line);
+    let title = heading ? heading[2].replace(/[ \t]+#+[ \t]*$/, '') : line;
+    let level = heading ? heading[1].length : 0;
+    const underline = lines[index + 1] ?? '';
+    if (
+      format === 'rst' &&
+      /^\S/.test(line) &&
+      /^([=\-~^])\1+$/.test(underline) &&
+      underline.length >= Array.from(line).length
+    ) {
+      if (!styles.includes(underline[0])) styles.push(underline[0]);
+      level = styles.indexOf(underline[0]) + 1;
+      if (level <= 3) index++;
+    }
+    title = title.replace(
+      /(?<!\*)(\*\*?)([^\s*](?:[^*]*[^\s*])?)\1(?!\*)/g,
+      (_, delimiter, content) =>
+        marked(delimiter === '*' ? '斜体' : '太字', content),
+    );
+    const size = '大中小'[level - 1];
+    output.push(size ? marked(`${size}見出し`, title) : title);
+  }
+  return output.join('\n');
+}

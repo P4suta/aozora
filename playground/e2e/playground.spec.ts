@@ -116,6 +116,17 @@ test.describe('desktop authoring workspace', () => {
     await expect(page.locator('.cm-content')).toBeFocused();
   });
 
+  test('converts selected headings and supports undo', async ({ page }) => {
+    await replaceEditor(page, '前文\n# 春');
+    await page.keyboard.press('Shift+Home');
+    await page.keyboard.press('Control+Shift+P');
+    await page.getByRole('button', { name: /Markdown headings/ }).click();
+    await expect(page.locator('.playground-preview-host h1')).toHaveText('春');
+    await expect(page.locator('.cm-content')).toContainText('前文');
+    await page.keyboard.press('ControlOrMeta+Z');
+    await expect(page.locator('.cm-content')).toContainText('# 春');
+  });
+
   test('runs notation commands and updates the real WASM preview', async ({
     page,
   }) => {
