@@ -449,6 +449,7 @@ function initialSource(adapter: PlaygroundAdapter) {
 
 function usePersistentEditor({
   adapter,
+  documentSlot,
   enabled,
   onChange,
   onError,
@@ -457,6 +458,7 @@ function usePersistentEditor({
   value,
 }: {
   readonly adapter: PlaygroundAdapter;
+  readonly documentSlot: number;
   readonly enabled: boolean;
   readonly onChange: (value: string) => void;
   readonly onError: () => void;
@@ -477,9 +479,11 @@ function usePersistentEditor({
   const [controller, setController] = useState<EditorController | null>(null);
   const initialValueRef = useRef(value);
   const latestValueRef = useRef(value);
+  const latestSlotRef = useRef(documentSlot);
   const latestSettingValuesRef = useRef(settingValues);
   const restoreFocusRef = useRef(false);
   latestValueRef.current = value;
+  latestSlotRef.current = documentSlot;
   latestSettingValuesRef.current = settingValues;
 
   const attach = useCallback(
@@ -531,7 +535,7 @@ function usePersistentEditor({
             destroyOwnedController();
             return;
           }
-          controller.setValue(latestValueRef.current);
+          controller.setValue(latestValueRef.current, latestSlotRef.current);
           for (const [id, enabled] of Object.entries(
             latestSettingValuesRef.current,
           )) {
@@ -568,8 +572,8 @@ function usePersistentEditor({
   }, [adapter, enabled, host, onChange, onError, revision]);
 
   useEffect(() => {
-    controllerRef.current?.setValue(value);
-  }, [value]);
+    controllerRef.current?.setValue(value, documentSlot);
+  }, [value, documentSlot]);
 
   useEffect(() => {
     const controller = controllerRef.current;
@@ -1221,6 +1225,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
     detach: detachEditor,
   } = usePersistentEditor({
     adapter,
+    documentSlot: documents.active,
     enabled:
       adapter.createEditorDuringInitialization || initialization === 'ready',
     onChange: onEditorChange,
