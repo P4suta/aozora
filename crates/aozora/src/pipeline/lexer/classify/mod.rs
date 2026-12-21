@@ -1487,7 +1487,9 @@ impl RecogniseCtx<'_, '_> {
             EmitKind::Aozora(Node::Directive(directive)) => {
                 build.segments.push(self.alloc.seg_annotation(directive));
             }
-            EmitKind::Aozora(node) if node_is_content_segment(node) => {
+            EmitKind::Aozora(node)
+                if !matches!(node, Node::Ruby(_)) && node_is_content_segment(node) =>
+            {
                 build.segments.push(self.alloc.seg_node(node));
             }
             EmitKind::Aozora(_) | EmitKind::BlockOpen(_) | EmitKind::BlockClose(_) => {

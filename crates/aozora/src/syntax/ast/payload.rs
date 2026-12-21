@@ -31,7 +31,8 @@ pub(crate) enum Segment {
 pub(crate) const fn node_is_content_segment(node: Node) -> bool {
     matches!(
         node,
-        Node::Format(_)
+        Node::Ruby(_)
+            | Node::Format(_)
             | Node::HeadingHint(_)
             | Node::Illustration(_)
             | Node::Kaeriten(_)

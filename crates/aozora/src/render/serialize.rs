@@ -375,8 +375,6 @@ fn emit_nested_node<W: Write>(node: Node, store: &NodeStore, out: &mut W) -> fmt
     }
 }
 
-// mutants::skip: `node_is_content_segment` prevents allocator-built content from reaching this defensive emitter.
-#[cfg_attr(test, mutants::skip)]
 fn emit_nested_ruby<W: Write>(r: &Ruby, store: &NodeStore, out: &mut W) -> fmt::Result {
     if matches!(r.side, RubySide::Left) {
         emit_content_range(r.base, store, out)?;

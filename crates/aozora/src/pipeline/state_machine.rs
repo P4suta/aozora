@@ -466,6 +466,16 @@ fn paired_upright(
                 );
                 return Some((span.source_span.start, node));
             }
+            SpanKind::Aozora(Node::Directive(directive)) => match span.source_span.slice(source) {
+                "［＃縦中横］" | "［＃縦中横終わり］" => return None,
+                _ => plan.push(PlannedSegment::Ready(Segment::Directive(directive))),
+            },
+            SpanKind::Aozora(Node::Format(format))
+                if format.attr == ForwardAttr::CombineUpright
+                    && format.origin == ForwardOrigin::SelfContained =>
+            {
+                return None;
+            }
             SpanKind::Aozora(node) if node_is_content_segment(node) => {
                 plan.push(PlannedSegment::Ready(Segment::Node(node)));
             }
@@ -770,7 +780,9 @@ fn explicit_ruby_prefix(
                 cursor = previous_idx;
                 contains_structured = true;
             }
-            SpanKind::Aozora(node) if node_is_content_segment(node) => {
+            SpanKind::Aozora(node)
+                if !matches!(node, Node::Ruby(_)) && node_is_content_segment(node) =>
+            {
                 reversed.push(PlannedSegment::Ready(Segment::Node(node)));
                 source_start = previous.source_span.start;
                 cursor = previous_idx;
@@ -1131,6 +1143,34 @@ mod tests {
             store: Allocator::new().into_store(),
             links: Vec::new(),
             diagnostics: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn upright_closers_consume_only_the_latest_opening_marker() {
+        let glyph = "※［＃「ローマ数字1」、1-13-21］";
+        let open = "［＃縦中横］";
+        let close = "［＃縦中横終わり］";
+        let paired = format!("{open}{glyph}{close}");
+        let input = format!("{open}{paired}{glyph}{close}");
+        let view = crate::parse(input.as_str())
+            .expect("valid source")
+            .snapshot();
+        let ranges: Vec<_> = view
+            .nodes()
+            .iter()
+            .filter(|node| node.kind() == crate::NodeKind::CombineUpright)
+            .map(|node| view.slice(node.span()))
+            .collect();
+        assert_eq!(ranges, [Some(paired.as_str())]);
+        assert_eq!(view.to_source(), input);
+        for text in ["字《じ》", "［＃謎］"] {
+            let input = format!("{open}{text}{glyph}{close}");
+            let view = crate::parse(input).expect("valid source").snapshot();
+            let html = view.to_html();
+            assert!(html.contains("aozora-combine-upright"));
+            let saved = crate::parse(view.to_source()).expect("valid source");
+            assert_eq!(saved.snapshot().to_html(), html);
         }
     }
 
