@@ -159,11 +159,110 @@ theorem normalization_preserves (xs : List Piece) :
 
 end Source
 
+namespace Document
+
+variable {α σ β : Type}
+
+def scan (step : σ → α → σ × β) : σ → List α → σ × List β
+  | state, [] => (state, [])
+  | state, x :: xs =>
+    let (nextState, token) := step state x
+    let (endState, tokens) := scan step nextState xs
+    (endState, token :: tokens)
+
+theorem append_scan (step : σ → α → σ × β) (state : σ) (xs ys : List α) :
+    scan step state (xs ++ ys) =
+      let left := scan step state xs
+      let right := scan step left.1 ys
+      (right.1, left.2 ++ right.2) := by
+  induction xs generalizing state with
+  | nil => simp [scan]
+  | cons x xs ih => simp [scan, ih]
+
+theorem reuse_suffix (step : σ → α → σ × β) (state : σ) (before prior replacement after : List α)
+    (closed : (scan step state (before ++ prior)).1 =
+      (scan step state (before ++ replacement)).1) :
+    (scan step state (before ++ replacement ++ after)).2 =
+      (scan step state before).2 ++
+      (scan step (scan step state before).1 replacement).2 ++
+      (scan step (scan step state (before ++ prior)).1 after).2 := by
+  rw [closed, append_scan, append_scan step state before replacement]
+
+abbrev Edit := Nat × Nat
+
+def checkedSize (limit len : Nat) : List Edit → Option Nat
+  | [] => if len ≤ limit then some len else none
+  | (removed, inserted) :: edits =>
+    if len ≤ limit ∧ removed ≤ len then
+      checkedSize limit (len - removed + inserted) edits
+    else none
+
+theorem intermediate_fits (limit len result : Nat) (edits : List Edit)
+    (ok : checkedSize limit len edits = some result)
+    (xs ys : List Edit) (partition : edits = xs ++ ys) :
+    xs.foldl (fun size e => size - e.1 + e.2) len ≤ limit := by
+  subst edits
+  induction xs generalizing len with
+  | nil =>
+    simp only [List.nil_append] at ok
+    cases ys with
+    | nil => simp [checkedSize] at ok; exact ok.1
+    | cons e es =>
+      simp only [checkedSize] at ok
+      split at ok
+      · exact ‹len ≤ limit ∧ _›.1
+      · contradiction
+  | cons e es ih =>
+    simp only [List.cons_append, checkedSize] at ok
+    split at ok
+    · exact ih _ ok
+    · contradiction
+
+example : checkedSize 10 10 [(0, 1), (1, 0)] = none := by decide
+
+abbrev Operation (α : Type) := α → Option α
+
+def batch (initial : α) : List (Operation α) → Option α
+  | [] => some initial
+  | f :: more => (f initial).bind (fun s => batch s more)
+
+def publish (state : α × List α) (changes : List (Operation α)) : α × List α :=
+  match batch state.1 changes with
+  | none => state
+  | some value => (value, state.2 ++ [state.1])
+
+theorem rollback (state : α × List α) (before after : List (Operation α)) (partialState : α)
+    (ok : batch state.1 before = some partialState)
+    (bad : Operation α) (failure : bad partialState = none) :
+    publish state (before ++ bad :: after) = state := by
+  unfold publish
+  suffices batch state.1 (before ++ bad :: after) = none by simp [this]
+  generalize state.1 = initial at ok ⊢
+  induction before generalizing initial with
+  | nil => simp [batch] at ok; simp [batch, ok, failure]
+  | cons f fs ih =>
+    cases result : f initial with
+    | none => simp [batch, result] at ok
+    | some a => simp [batch, result] at ok ⊢; exact ih a ok
+
+theorem snapshots (state : α × List α) (operations : List (List (Operation α))) :
+    state.2 <+: (operations.foldl publish state).2 := by
+  induction operations generalizing state with
+  | nil => simp
+  | cons op ops ih =>
+    apply List.IsPrefix.trans _ (ih (publish state op))
+    unfold publish
+    split <;> simp
+
+end Document
+
 run_cmd do
   for name in [``covers, ``trailing_maximal, ``safe_omission, ``PairStream.close_top,
       ``PairStream.mismatch, ``PairStream.close_nearest, ``PairStream.unwind_outermost,
       ``forward_window, ``Source.utf8_boundary, ``Source.utf8_progress,
-      ``Source.recovery_lossless, ``Source.normalization_preserves] do
+      ``Source.recovery_lossless, ``Source.normalization_preserves,
+      ``Document.append_scan, ``Document.reuse_suffix, ``Document.intermediate_fits,
+      ``Document.rollback, ``Document.snapshots] do
     unless (← Lean.getConstInfo name).isTheorem do throwError "missing proof: {name}"
   for (name, info) in (← Lean.getEnv).constants.map₂.toList do
     if info.isAxiom then throwError "unproved axiom: {name}"
