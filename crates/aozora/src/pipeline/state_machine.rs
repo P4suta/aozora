@@ -1092,6 +1092,12 @@ fn fold_inline_emphasis(
     source: &str,
     alloc: &mut Allocator,
 ) -> Vec<ClassifiedSpan> {
+    if !spans
+        .iter()
+        .any(|span| matches!(span.kind, SpanKind::BlockOpen(_)))
+    {
+        return spans;
+    }
     let mut output: Vec<ClassifiedSpan> = Vec::with_capacity(spans.len());
     let mut stack: Vec<OpenFrame> = Vec::new();
     for span in spans {
@@ -1144,6 +1150,19 @@ mod tests {
             links: Vec::new(),
             diagnostics: Vec::new(),
         }
+    }
+
+    #[test]
+    fn lowering_reuses_storage_without_block_openers() {
+        let mut alloc = Allocator::new();
+        let spans = vec![ClassifiedSpan {
+            kind: SpanKind::Plain,
+            source_span: Span::new(0, 3),
+        }];
+        let storage = spans.as_ptr();
+        let (lowered, _) = lower_spans(spans, "字", &mut alloc);
+        assert_eq!(lowered.as_ptr(), storage);
+        assert_eq!(lowered[0].source_span, Span::new(0, 3));
     }
 
     #[test]
