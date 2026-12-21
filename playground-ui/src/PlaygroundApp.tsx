@@ -1005,17 +1005,16 @@ function CommandContent({
       ) : (
         commands.map((command) => (
           <div className={labelStackStyle} key={command.id}>
-            <ActionButton
+            <Button
               aria-describedby={
                 command.shortcut ? `shortcut-${command.id}` : undefined
               }
               onPress={() => onRun(command.id)}
+              styles={style({ width: 'full' })}
+              variant="secondary"
             >
-              <Code />
-              <ActionButtonText>
-                {localized(command.label, locale)}
-              </ActionButtonText>
-            </ActionButton>
+              {localized(command.label, locale)}
+            </Button>
             {command.shortcut && (
               <span
                 className={style({

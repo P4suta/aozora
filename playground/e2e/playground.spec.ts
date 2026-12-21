@@ -704,13 +704,31 @@ for (const width of [320, 1280]) {
         );
         const keys = dialog.getByText(shortcut, { exact: true });
         await keys.scrollIntoViewIfNeeded();
-        const label = await button.boundingBox();
-        const hint = await keys.boundingBox();
-        if (!label || !hint) throw new Error('Missing command or shortcut');
-        expect(hint.y).toBeGreaterThanOrEqual(label.y + label.height);
-        expect(hint.x).toBeGreaterThanOrEqual(0);
-        expect(hint.x + hint.width).toBeLessThanOrEqual(width);
+        const position = await keys.evaluate(
+          (key, command) => {
+            const hint = key.getBoundingClientRect();
+            const label = command.getBoundingClientRect();
+            return {
+              gap: hint.top - label.bottom,
+              x: hint.x,
+              right: hint.right,
+            };
+          },
+          await button.elementHandle(),
+        );
+        expect(position.gap).toBeGreaterThanOrEqual(0);
+        expect(position.x).toBeGreaterThanOrEqual(0);
+        expect(position.right).toBeLessThanOrEqual(width);
       }
+      const labels = dialog.getByRole('button').locator('span');
+      const clipped = await labels.evaluateAll((parts) =>
+        parts
+          .filter(
+            (part) => part.clientWidth && part.scrollWidth > part.clientWidth,
+          )
+          .map((part) => part.textContent),
+      );
+      expect(clipped).toEqual([]);
     });
   }
 }
