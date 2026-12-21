@@ -2773,6 +2773,37 @@ mod tests {
     }
 
     #[test]
+    fn ruby_keeps_the_ideographic_iteration_mark_with_its_kanji() {
+        let glyph = r#"<span class="aozora-gaiji" data-codepoint="U+303B">〻</span>"#;
+        for (prefix, base, locator, reading) in [
+            ("", "益", "面区点番号1-2-22", "ますます"),
+            ("", "益", "面区点番号1-2-22、33-3", "ますます"),
+            ("", "益", "1-2-22", "ますます"),
+            ("", "各", "1-2-22", "おのおの"),
+            ("益", "", "1-2-22", "ますます"),
+            ("各", "", "1-2-22", "おのおの"),
+        ] {
+            let marker = if prefix.is_empty() { "" } else { "｜" };
+            let source = format!("{prefix}{marker}{base}※［＃二の字点、{locator}］《{reading}》");
+            let saved = source.replace("二の字点", "「二の字点」");
+            let html = format!(
+                "<p>{prefix}<ruby>{base}{glyph}<rp>(</rp><rt>{reading}</rt><rp>)</rp></ruby></p>\n"
+            );
+            for input in [&source, &saved] {
+                let view = parse(input.as_str()).expect("valid source").snapshot();
+                let mut rubies = view.rubies();
+                let ruby = rubies.next().expect("one ruby");
+                assert!(rubies.next().is_none());
+                assert_eq!(view.slice(ruby.span()), input.strip_prefix(prefix));
+                assert_eq!(ruby.reading(), Some(reading));
+                assert!(view.diagnostics().is_empty(), "{input}");
+                assert_eq!(view.to_html(), html);
+                assert_eq!(view.to_source(), saved);
+            }
+        }
+    }
+
+    #[test]
     fn snapshot_separates_literal_markup_from_semantic_nodes() {
         let snapshot = Document::new("｜青梅《おうめ》 ・《点》 ｜ ［＃閉じない").snapshot();
         let literal = snapshot.literal_markup();
