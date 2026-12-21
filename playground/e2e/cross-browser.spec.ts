@@ -50,11 +50,14 @@ test('keeps one editor session across responsive layouts', async ({ page }) => {
   await page.goto('./');
   const editor = page.locator('.cm-content');
   const editorShell = page.locator('.cm-editor');
+  const marker = 'cross-browser history marker';
+  const selectedText = () => page.evaluate(() => getSelection()?.toString());
   await expect(editor).toBeVisible({ timeout: ENGINE_READY_TIMEOUT_MS });
   await editor.click();
   await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.insertText('cross-browser history marker');
+  await page.keyboard.insertText(marker);
   await page.keyboard.press('Shift+Home');
+  await expect.poll(selectedText).toBe(marker);
   const originalEditor = await editorShell.elementHandle();
 
   await page.getByRole('tab', { name: 'Preview' }).click();
@@ -75,11 +78,9 @@ test('keeps one editor session across responsive layouts', async ({ page }) => {
     ),
   ).toBe(true);
   await editor.focus();
-  expect(await page.evaluate(() => getSelection()?.toString())).toBe(
-    'cross-browser history marker',
-  );
+  await expect.poll(selectedText).toBe(marker);
   await page.keyboard.press('ControlOrMeta+Z');
-  await expect(editor).not.toContainText('cross-browser history marker');
+  await expect(editor).not.toContainText(marker);
 });
 
 test('keeps the real gallery responsive at 320px', async ({ page }) => {
