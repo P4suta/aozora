@@ -16,6 +16,17 @@ pub(crate) struct Subject {
     output: &'static str,
 }
 
+pub(crate) fn notation_subjects() -> &'static [Subject] {
+    &[NOTATION, FORWARD, LENGTHS]
+}
+
+pub(crate) const LENGTHS: Subject = Subject {
+    source: "crates/aozora/src/document/rules.rs",
+    production: "proofs::bounded_lengths",
+    rejecting: &["rejecting_controls::accept_overflow"],
+    output: "target/length-proofs",
+};
+
 pub(crate) const FORWARD: Subject = Subject {
     source: "crates/aozora/src/pipeline/lexer/classify/forward/rules.rs",
     production: "proofs::complete_referent",
@@ -370,6 +381,19 @@ pub(crate) fn verify(root: &Path, subject: Subject) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{Report, validate};
+
+    #[test]
+    fn notation_proofs_include_checked_lengths_and_the_overflow_control() {
+        let subjects = super::notation_subjects();
+        let lengths = subjects
+            .iter()
+            .find(|subject| subject.production == "proofs::bounded_lengths")
+            .expect("document length proof");
+        assert_eq!(lengths.source, "crates/aozora/src/document/rules.rs");
+        assert_eq!(lengths.rejecting, ["rejecting_controls::accept_overflow"]);
+        let outputs: super::BTreeSet<_> = subjects.iter().map(|subject| subject.output).collect();
+        assert_eq!(outputs.len(), subjects.len());
+    }
 
     fn report(rejecting: bool) -> Report {
         let mut checks = vec![serde_json::json!({
