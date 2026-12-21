@@ -259,6 +259,38 @@ function controllableMatchMedia(initialWidth: number): {
   };
 }
 
+it('keeps guest edits separate from imports and local drafts', async () => {
+  const previous = location.href;
+  const stored = localStorage.length;
+  const harness = fakeHarness({ collaborate: vi.fn(async () => {}) });
+  const postMessage = vi.fn();
+  const read = vi.fn(async () => '作品');
+  const archive = { url: 'https://example.test/work.zip', read };
+  try {
+    history.replaceState(null, '', '/#coedit-en');
+    vi.stubGlobal('opener', { postMessage, closed: false });
+    render(<PlaygroundApp adapter={{ ...harness.adapter, archive }} />);
+    await screen.findByText('Only the host window saves edits.');
+    expect(screen.queryByText('Open Aozora ZIP')).toBeNull();
+    const editor = screen.getByLabelText('Fake editor');
+    expect(editor).toHaveValue('');
+    fireEvent.input(editor, { target: { value: 'guest text' } });
+    fireEvent.click(screen.getByRole('button', { name: 'End collaboration' }));
+    expect(await screen.findByText('guest text')).toBeVisible();
+    await waitFor(() => expect(harness.destroyEditor).toHaveBeenCalledOnce());
+    expect(localStorage.length).toBe(stored);
+    expect(harness.analyze).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    const [[, origin, [port]]] = postMessage.mock.calls;
+    expect(origin).toBe(location.origin);
+    port.close();
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+    history.replaceState(null, '', previous);
+  }
+});
+
 describe('shared PlaygroundApp', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -306,27 +338,6 @@ describe('shared PlaygroundApp', () => {
     ).toBeVisible();
     expect(editor).toHaveValue('draft');
     expect(collaborate).not.toHaveBeenCalled();
-  });
-
-  it('retains guest text for copying without saving a draft', async () => {
-    history.replaceState(null, '', '/#coedit-en');
-    const collaborate = vi.fn(async () => {});
-    const harness = fakeHarness({ collaborate });
-    const postMessage = vi.fn();
-    vi.stubGlobal('opener', { postMessage, closed: false });
-    render(<PlaygroundApp adapter={harness.adapter} />);
-    await screen.findByText('Only the host window saves edits.');
-    const editor = screen.getByLabelText('Fake editor');
-    expect(editor).toHaveValue('');
-    fireEvent.input(editor, { target: { value: 'guest text' } });
-    fireEvent.click(screen.getByRole('button', { name: 'End collaboration' }));
-    expect(await screen.findByText('guest text')).toBeVisible();
-    await waitFor(() => expect(harness.destroyEditor).toHaveBeenCalledOnce());
-    expect(localStorage.length).toBe(0);
-    expect(harness.analyze).not.toHaveBeenCalled();
-    const [[, origin, [port]]] = postMessage.mock.calls;
-    expect(origin).toBe(location.origin);
-    port.close();
   });
 
   it('runs through the adapter and executes a command from the keyboard palette', async () => {
@@ -848,7 +859,10 @@ describe('shared PlaygroundApp', () => {
     expect(read).not.toHaveBeenCalled();
     fireEvent.input(field, { target: { value: url } });
     await user.click(open);
-    expect(await screen.findByRole('alert')).toHaveTextContent('text file');
+    const dialog = screen.getByRole('dialog', { name: 'Open Aozora ZIP' });
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'text file',
+    );
     expect(editor).toHaveValue('unsaved');
     await user.click(open);
     expect(read).toHaveBeenLastCalledWith(url, false);
