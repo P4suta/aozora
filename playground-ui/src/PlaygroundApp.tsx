@@ -64,6 +64,7 @@ import {
   loadDraft,
   loadPreferences,
   loadSettingValues,
+  openDocument,
   restoreDocuments,
   saveDocuments,
   saveDraft,
@@ -1533,10 +1534,12 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   const loadSample = useCallback(
     (id: string) => {
       const sample = adapter.samples.find((candidate) => candidate.id === id);
-      if (!sample) return;
-      setSelectedSample(id);
-      setDocuments((current) => editDocument(current, sample.source));
-      ToastQueue.positive(message(locale, 'sampleLoaded'));
+      if (!sample && id !== 'new-document') return;
+      setSelectedSample(sample?.id ?? null);
+      setDocuments((current) => openDocument(current, sample?.source ?? ''));
+      setEditorMountRevision((revision) => revision + 1);
+      setMobilePane('editor');
+      if (sample) ToastQueue.positive(message(locale, 'sampleLoaded'));
     },
     [adapter.samples, locale],
   );
@@ -1605,6 +1608,10 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
       onAction={menuAction}
       size="M"
     >
+      <MenuItem id="sample:new-document">
+        <TextIcon />
+        <MenuText>{message(locale, 'newDocument')}</MenuText>
+      </MenuItem>
       {adapter.samples.map((sample) => (
         <MenuItem id={`sample:${sample.id}`} key={sample.id}>
           <TextIcon />
@@ -1857,6 +1864,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
     );
   }
 
+  const tabs = documents.texts.map((_, id) => ({ id }));
   return (
     <Provider
       background="base"
@@ -1885,6 +1893,9 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
                 selectedKey={selectedSample}
                 styles={style({ width: 240 })}
               >
+                <PickerItem id="new-document">
+                  {message(locale, 'newDocument')}
+                </PickerItem>
                 {adapter.samples.map((sample) => (
                   <PickerItem id={sample.id} key={sample.id}>
                     {localized(sample.title, locale)}
@@ -1951,7 +1962,35 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           )}
         </div>
       </header>
-      <main className={workspaceStyle}>{workspace}</main>
+      <main className={workspaceStyle}>
+        {tabs.length === 1 ? (
+          workspace
+        ) : (
+          <Tabs
+            aria-label={message(locale, 'documents')}
+            onSelectionChange={(key) => {
+              setSelectedSample(null);
+              setDocuments((current) => ({ ...current, active: Number(key) }));
+              setEditorMountRevision((revision) => revision + 1);
+            }}
+            selectedKey={documents.active}
+            styles={mobileTabsStyle}
+          >
+            <TabList>
+              {tabs.map(({ id }) => (
+                <Tab id={id} key={id}>
+                  {formatMessage(locale, 'document', { number: id + 1 })}
+                </Tab>
+              ))}
+            </TabList>
+            {tabs.map(({ id }) => (
+              <TabPanel id={id} key={id} styles={mobilePanelStyle}>
+                <div className={mobilePanelContentStyle}>{workspace}</div>
+              </TabPanel>
+            ))}
+          </Tabs>
+        )}
+      </main>
       <ActiveDialog
         adapter={adapter}
         analysis={analysis}
