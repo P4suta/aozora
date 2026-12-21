@@ -93,6 +93,7 @@ import type {
   TextRange,
   WritingDirection,
 } from './types';
+import { connectWindows } from './windowSession';
 
 const POST_PAINT_WORK_DELAY_MS = 100;
 
@@ -455,6 +456,7 @@ function initialSource(adapter: PlaygroundAdapter) {
 
 function usePersistentEditor({
   adapter,
+  documentSlot,
   enabled,
   onChange,
   onError,
@@ -463,6 +465,7 @@ function usePersistentEditor({
   value,
 }: {
   readonly adapter: PlaygroundAdapter;
+  readonly documentSlot: number;
   readonly enabled: boolean;
   readonly onChange: (value: string) => void;
   readonly onError: () => void;
@@ -483,9 +486,11 @@ function usePersistentEditor({
   const [controller, setController] = useState<EditorController | null>(null);
   const initialValueRef = useRef(value);
   const latestValueRef = useRef(value);
+  const latestSlotRef = useRef(documentSlot);
   const latestSettingValuesRef = useRef(settingValues);
   const restoreFocusRef = useRef(false);
   latestValueRef.current = value;
+  latestSlotRef.current = documentSlot;
   latestSettingValuesRef.current = settingValues;
 
   const attach = useCallback(
@@ -537,7 +542,7 @@ function usePersistentEditor({
             destroyOwnedController();
             return;
           }
-          controller.setValue(latestValueRef.current);
+          controller.setValue(latestValueRef.current, latestSlotRef.current);
           for (const [id, enabled] of Object.entries(
             latestSettingValuesRef.current,
           )) {
@@ -574,8 +579,8 @@ function usePersistentEditor({
   }, [adapter, enabled, host, onChange, onError, revision]);
 
   useEffect(() => {
-    controllerRef.current?.setValue(value);
-  }, [value]);
+    controllerRef.current?.setValue(value, documentSlot);
+  }, [value, documentSlot]);
 
   useEffect(() => {
     const controller = controllerRef.current;
@@ -1245,10 +1250,12 @@ function PreviewPane({
 function EditorPane({
   attachEditor,
   detachEditor,
+  endCollaboration,
   locale,
 }: {
   readonly attachEditor: (parent: HTMLDivElement) => void;
   readonly detachEditor: (parent: HTMLDivElement) => void;
+  readonly endCollaboration?: () => void;
   readonly locale: Locale;
 }) {
   return (
@@ -1258,6 +1265,11 @@ function EditorPane({
     >
       <div className={paneHeaderStyle}>
         <span className={paneTitleStyle}>{message(locale, 'editor')}</span>
+        {endCollaboration && (
+          <ActionButton onPress={endCollaboration}>
+            {message(locale, 'endCollaboration')}
+          </ActionButton>
+        )}
       </div>
       <EditorMount attach={attachEditor} detach={detachEditor} />
     </section>
@@ -1292,7 +1304,146 @@ function LayoutControl({
   );
 }
 
+const COLLABORATE = 'playground.collaborate';
+
+function useCollaboration(
+  editor: EditorController | null,
+  locale: Locale,
+  slot: number,
+) {
+  const [session, setSession] = useState<{
+    editor: EditorController;
+    connection: AbortController;
+    slot: number;
+  } | null>(null);
+  const stop = useCallback(() => session?.connection.abort(), [session]);
+  useLayoutEffect(() => {
+    if (!session) return;
+    if (editor !== session.editor || slot !== session.slot) stop();
+    return stop;
+  }, [editor, session, slot, stop]);
+  const start = () => {
+    if (!editor?.collaborate || session) return;
+    const connection = new AbortController();
+    setSession({ editor, connection, slot });
+    connection.signal.addEventListener('abort', () => {
+      setSession(null);
+      const reason = connection.signal.reason;
+      if (reason === 'error' || reason === 'timeout') {
+        ToastQueue.negative(message(locale, 'collaborationFailed'));
+      }
+    });
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.hash = `coedit-${locale}`;
+    try {
+      const peer = window.open(url, '_blank');
+      void connectWindows(editor, 'host', peer, connection).catch(() =>
+        connection.abort('error'),
+      );
+    } catch {
+      connection.abort('error');
+    }
+  };
+  return { start, stop, active: !!session };
+}
+
+function CollaborationGuest({
+  adapter,
+  locale,
+}: PlaygroundAppProps & { readonly locale: Locale }) {
+  const parent = useRef<HTMLDivElement>(null);
+  const session = useRef<AbortController | null>(null);
+  const [status, setStatus] = useState<
+    'guestWaiting' | 'guestEditing' | 'guestEnded' | 'collaborationFailed'
+  >('guestWaiting');
+  const [source, setSource] = useState('');
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = message(locale, 'collaboration');
+    adapter.setLocale?.(locale);
+    const connection = new AbortController();
+    const { signal } = connection;
+    session.current = connection;
+    let editor: EditorController | undefined;
+    let text = '';
+    signal.addEventListener('abort', () => {
+      queueMicrotask(() => editor?.destroy());
+      if (session.current !== connection) return;
+      setSource(text);
+      setStatus(
+        signal.reason === 'timeout' || signal.reason === 'error'
+          ? 'collaborationFailed'
+          : 'guestEnded',
+      );
+    });
+    async function start() {
+      await adapter.initialize();
+      if (signal.aborted || !parent.current) return;
+      editor = await adapter.createEditor(parent.current, '', (value) => {
+        text = value;
+      });
+      if (signal.aborted) {
+        editor.destroy();
+        return;
+      }
+      await connectWindows(editor, 'guest', window.opener, connection);
+      if (!signal.aborted) setStatus('guestEditing');
+    }
+    void start().catch(() => connection.abort('error'));
+    return () => {
+      session.current = null;
+      connection.abort();
+    };
+  }, [adapter, locale]);
+
+  const ended = status === 'guestEnded' || status === 'collaborationFailed';
+  return (
+    <Provider background="base" locale={locale} styles={shellStyle}>
+      <header className={paneHeaderStyle}>
+        <h1 className={brandNameStyle}>{message(locale, 'collaboration')}</h1>
+        {!ended && (
+          <ActionButton onPress={() => session.current?.abort()}>
+            {message(locale, 'endCollaboration')}
+          </ActionButton>
+        )}
+      </header>
+      <main className={paneStyle}>
+        <div className={paneHeaderStyle} role="status">
+          <span className={style({ font: 'body' })}>
+            {message(locale, status)}
+          </span>
+        </div>
+        {ended ? (
+          <div className={scrollAreaStyle}>
+            <pre className={guideExampleStyle}>{source}</pre>
+          </div>
+        ) : (
+          <div
+            className={`playground-editor-host ${editorSessionStyle}`}
+            inert={status !== 'guestEditing'}
+            ref={parent}
+          />
+        )}
+      </main>
+    </Provider>
+  );
+}
+
 export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
+  const { hash } = window.location;
+  if (hash === '#coedit-en' || hash === '#coedit-ja') {
+    return (
+      <CollaborationGuest
+        adapter={adapter}
+        locale={hash === '#coedit-ja' ? 'ja' : 'en'}
+      />
+    );
+  }
+  return <Workspace adapter={adapter} />;
+}
+
+function Workspace({ adapter }: PlaygroundAppProps) {
   const boot = useMemo(() => initialSource(adapter), [adapter]);
   const [documents, setDocuments] = useState(boot.initial);
   const [loaded, setLoaded] = useState(false);
@@ -1354,6 +1505,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
     detach: detachEditor,
   } = usePersistentEditor({
     adapter,
+    documentSlot: documents.active,
     enabled:
       adapter.createEditorDuringInitialization || initialization === 'ready',
     onChange: onEditorChange,
@@ -1362,6 +1514,29 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
     settingValues,
     value: source,
   });
+
+  const collaboration = useCollaboration(
+    editorController,
+    locale,
+    documents.active,
+  );
+  const stopCollaboration = collaboration.stop;
+  const commandAdapter =
+    loaded && editorController?.collaborate && !collaboration.active
+      ? {
+          ...adapter,
+          commands: [
+            ...adapter.commands,
+            {
+              id: COLLABORATE,
+              label: {
+                en: message('en', 'coedit'),
+                ja: message('ja', 'coedit'),
+              },
+            },
+          ],
+        }
+      : adapter;
 
   const openDialog = useCallback(
     (nextDialog: Exclude<DialogName, null>, fallbackId?: string) => {
@@ -1679,13 +1854,14 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
       if (id === 'archive') return openDialog('archive');
       const sample = adapter.samples.find((candidate) => candidate.id === id);
       if (!sample && id !== 'new-document') return;
+      stopCollaboration();
       setSelectedSample(sample?.id ?? null);
       setDocuments((current) => openDocument(current, sample?.source ?? ''));
       setEditorMountRevision((revision) => revision + 1);
       setMobilePane('editor');
       if (sample) ToastQueue.positive(message(locale, 'sampleLoaded'));
     },
-    [adapter.samples, locale, openDialog],
+    [adapter.samples, locale, openDialog, stopCollaboration],
   );
 
   const share = useCallback(() => {
@@ -1827,6 +2003,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
     <EditorPane
       attachEditor={attachEditor}
       detachEditor={detachEditor}
+      endCollaboration={collaboration.active ? stopCollaboration : undefined}
       locale={locale}
     />
   );
@@ -2142,6 +2319,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           <Tabs
             aria-label={message(locale, 'documents')}
             onSelectionChange={(key) => {
+              stopCollaboration();
               setSelectedSample(null);
               setDocuments((current) => ({ ...current, active: Number(key) }));
               setEditorMountRevision((revision) => revision + 1);
@@ -2165,12 +2343,13 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
         )}
       </main>
       <ActiveDialog
-        adapter={adapter}
+        adapter={commandAdapter}
         analysis={analysis}
         dialog={dialog}
         locale={locale}
         onDismiss={dismissDialog}
         onImport={(text) => {
+          stopCollaboration();
           dismissDialog();
           setSelectedSample(null);
           setDocuments((current) => openDocument(current, text));
@@ -2178,7 +2357,14 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           setMobilePane('editor');
         }}
         onJump={jumpToRange}
-        onRunCommand={runCommand}
+        onRunCommand={(id) => {
+          if (id !== COLLABORATE) return runCommand(id);
+          setDialog(null);
+          if (isMobile) setMobilePane('editor');
+          if (preferences.layout === 'preview')
+            setPreference('layout', 'split');
+          collaboration.start();
+        }}
         preferences={preferences}
         setPreference={setPreference}
         settingValues={settingValues}

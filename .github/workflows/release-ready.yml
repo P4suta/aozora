@@ -458,10 +458,16 @@ jobs:
           "$llvm_profdata" show --all-functions --counts "$profile_data" |
             grep -E 'Functions shown: [1-9]' >/dev/null
 
-          unset LLVM_PROFILE_FILE
-          export RUSTFLAGS="-Cprofile-use=$profile_data -Cllvm-args=-pgo-warn-missing-function"
-          cargo auditable build --locked --profile dist \
-            --target "$TARGET" --package aozora-cli
+          unset LLVM_PROFILE_FILE RUSTFLAGS
+          if [[ "$TARGET" == x86_64-unknown-linux-gnu ]]; then
+            cargo auditable rustc --locked --profile dist \
+              --target "$TARGET" --package aozora-cli --bin aozora -- \
+              "-Cprofile-use=$profile_data" -Cllvm-args=-pgo-warn-missing-function
+          else
+            RUSTFLAGS="-Cprofile-use=$profile_data -Cllvm-args=-pgo-warn-missing-function" \
+              cargo auditable build --locked --profile dist \
+                --target "$TARGET" --package aozora-cli
+          fi
           if "$llvm_readobj" --sections "$binary" |
               grep -E '(__llvm_prf|\.lprf)' >/dev/null; then
             echo "::error title=PGO::final CLI is still profile-instrumented"
@@ -747,21 +753,20 @@ jobs:
           bun run vsce package --target "$VSCE_TARGET" --no-yarn --no-dependencies
           vsix="$(find . -maxdepth 1 -name '*.vsix' -print -quit)"
           test -n "$vsix"
-          test "$(unzip -p "$vsix" extension/package.json | jq -er .version)" = "$version"
+          unpacked="$(mktemp -d)"
           if [[ "$CARGO_TARGET" == *-windows-* ]]; then
-            unzip -l "$vsix" | grep -F 'extension/server/aozora.exe'
+            7z x "$vsix" "-o${unpacked}" > /dev/null
             server_path='extension/server/aozora.exe'
           else
-            unzip -l "$vsix" | grep -F 'extension/server/aozora'
+            unzip -q "$vsix" -d "$unpacked"
             server_path='extension/server/aozora'
           fi
-          unzip -l "$vsix" | grep -F 'extension/SBOM.cdx.json'
-          unzip -l "$vsix" | grep -F 'extension/LICENSE-APACHE'
-          unzip -l "$vsix" | grep -F 'extension/LICENSE-MIT'
-          unzip -l "$vsix" | grep -F 'extension/NOTICE'
-          unpacked="$(mktemp -d)"
-          unzip -q "$vsix" -d "$unpacked"
+          test "$(jq -er .version "$unpacked/extension/package.json")" = "$version"
+          for file in SBOM.cdx.json LICENSE-APACHE LICENSE-MIT NOTICE; do
+            test -f "$unpacked/extension/$file"
+          done
           server="${unpacked}/${server_path}"
+          test -f "$server"
           chmod 0755 "$server"
           if [[ "$CARGO_TARGET" == aarch64-unknown-linux-musl && "$(uname -m)" != aarch64 ]]; then
             file "$server" | grep -E 'ELF 64-bit.*ARM aarch64'
