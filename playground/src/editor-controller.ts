@@ -27,8 +27,9 @@ export interface EngineAwareEditorController extends EditorController {
   refreshLocale(): void;
 }
 
-type Pane = EventTarget &
-  Pick<
+type Pane = EventTarget & {
+  readonly firstElementChild?: Element | null;
+} & Pick<
     HTMLElement,
     | 'clientHeight'
     | 'clientWidth'
@@ -70,10 +71,14 @@ export function syncScroll(
   };
   const fromEditor = () => sync(true);
   const fromPreview = () => sync(false);
+  const content = preview.firstElementChild;
+  const observer = content ? new ResizeObserver(fromEditor) : undefined;
+  if (content) observer?.observe(content);
   editor.addEventListener('scroll', fromEditor);
   preview.addEventListener('scroll', fromPreview);
   fromEditor();
   return () => {
+    observer?.disconnect();
     editor.removeEventListener('scroll', fromEditor);
     preview.removeEventListener('scroll', fromPreview);
   };

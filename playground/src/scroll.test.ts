@@ -12,6 +12,41 @@ function pane() {
   });
 }
 
+it('aligns newly rendered columns after typing', () => {
+  const editor = pane();
+  const preview = Object.assign(pane(), {
+    firstElementChild: new EventTarget() as Element,
+    scrollWidth: 100,
+  });
+  let resize = () => {};
+  const original = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'ResizeObserver',
+  );
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    configurable: true,
+    value: class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  });
+  try {
+    const stop = controller.syncScroll(editor, preview, 'vertical');
+    editor.scrollTop = 200;
+    editor.dispatchEvent(new Event('scroll'));
+    preview.scrollWidth = 900;
+    resize();
+    expect(preview.scrollLeft).toBe(-400);
+    stop();
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'ResizeObserver', original);
+    else Reflect.deleteProperty(globalThis, 'ResizeObserver');
+  }
+});
+
 it('synchronizes both panes in horizontal and vertical text', () => {
   const editor = pane();
   const preview = pane();
