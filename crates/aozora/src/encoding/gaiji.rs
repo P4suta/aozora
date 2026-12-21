@@ -11,6 +11,7 @@ const DECIMAL_RADIX: u32 = 10;
 const HEX_RADIX: u32 = 16;
 const MAX_UNICODE_HEX_DIGITS: usize = 6;
 const JIS_ROW_CELL_MAX: u8 = 94;
+const MENKUTEN_LABEL: &str = "面区点番号";
 
 use crate::encoding::jisx0213_table::{
     DESCRIPTION_TO_CHAR, JISX0213_MENCODE_TO_CHAR, JISX0213_MENCODE_TO_STR, ROMAN_NUMERAL_LOWER,
@@ -59,6 +60,11 @@ pub(crate) fn lookup(
         return Some(Resolved::Char(ch));
     }
     if let Some(m) = mencode {
+        let key = m
+            .strip_prefix(MENKUTEN_LABEL)
+            .and_then(parse_menkuten_address)
+            .map(|address| address.to_string());
+        let m = key.as_deref().unwrap_or(m);
         if let Some(&s) = JISX0213_MENCODE_TO_STR.get(m) {
             return Some(Resolved::Multi(s));
         }
@@ -311,21 +317,25 @@ impl fmt::Display for MenKuTen {
 
 #[must_use]
 pub(crate) fn parse_menkuten(token: &str) -> Option<MenKuTen> {
-    let after = token.strip_prefix('第')?;
-    let suijun = after.find("水準")?;
-    let _level: u8 = after[..suijun].parse().ok()?;
-    let mut parts = after[suijun + "水準".len()..].split('-');
+    let (_, address) = token.strip_prefix('第')?.split_once("水準")?;
+    let mkt = parse_menkuten_address(address)?;
+    (mkt.to_string() == token).then_some(mkt)
+}
+
+fn parse_menkuten_address(address: &str) -> Option<MenKuTen> {
+    let mut parts = address.split('-');
     let plane: u8 = parts.next()?.parse().ok()?;
     let ku: u8 = parts.next()?.parse().ok()?;
     let ten: u8 = parts.next()?.parse().ok()?;
-    let mkt = MenKuTen { plane, ku, ten };
-    if !(1..=2).contains(&plane)
+    if parts.next().is_some()
+        || address.contains('+')
+        || !(1..=2).contains(&plane)
         || !(1..=JIS_ROW_CELL_MAX).contains(&ku)
         || !(1..=JIS_ROW_CELL_MAX).contains(&ten)
     {
         return None;
     }
-    (mkt.to_string() == token).then_some(mkt)
+    Some(MenKuTen { plane, ku, ten })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -378,6 +388,9 @@ impl<'src> GaijiCanonical<'src> {
 
 #[must_use]
 pub(crate) fn is_mencode_shaped(s: &str) -> bool {
+    if let Some(address) = s.strip_prefix(MENKUTEN_LABEL) {
+        return parse_menkuten_address(address).is_some();
+    }
     if let Some(hex) = s.strip_prefix("U+") {
         return !hex.is_empty()
             && hex.len() <= MAX_UNICODE_HEX_DIGITS
@@ -694,6 +707,35 @@ mod tests {
                 mencode_separator: true,
             }
         );
+    }
+
+    #[test]
+    fn labeled_menkuten_preserves_the_source_locator() {
+        for (description, locator) in [
+            ("二の字点", "面区点番号1-2-22"),
+            ("二の字点", "面区点番号1-2-22、33-3"),
+            ("繰返し記号", "面区点番号1-2-22"),
+        ] {
+            let source = format!("※［＃{description}、{locator}］");
+            let saved = format!("※［＃「{description}」、{locator}］");
+            for input in [&source, &saved] {
+                let view = crate::parse(input.as_str())
+                    .expect("valid source")
+                    .snapshot();
+                let entries = view.gaiji_resolutions();
+                assert_eq!(entries.len(), 1);
+                let entry = &entries[0];
+                assert_eq!(entry.description(), description);
+                assert_eq!(entry.mencode(), Some(locator));
+                assert_eq!(entry.resolved(), Some("〻"));
+                assert_eq!(view.slice(entry.span()), Some(input.as_str()));
+                assert!(view.diagnostics().is_empty());
+                assert_eq!(view.to_source(), saved);
+            }
+        }
+        assert!(!is_mencode_shaped("面区点番号1-2"));
+        assert!(!is_mencode_shaped("面区点番号1-2-22-1"));
+        assert!(!is_mencode_shaped("面区点番号1-2-95"));
     }
 
     #[test]
