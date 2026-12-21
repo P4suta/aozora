@@ -42,3 +42,5 @@ per [ADR-0029](https://github.com/P4suta/aozora/blob/main/docs/adr/0029-broken-p
 
 Part of the [aozora](https://github.com/P4suta/aozora) workspace.
 Dual-licensed Apache-2.0 OR MIT.
+
+See the [project contacts](https://github.com/P4suta/aozora#contact) for bug reports, feature requests, and private inquiries.
