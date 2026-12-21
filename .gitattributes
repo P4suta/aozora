@@ -1,5 +1,7 @@
 * text=auto eol=lf
 
+/Cargo.lock                     linguist-generated
+
 spec/aozora/fixtures/**/*.txt  binary
 spec/aozora/fixtures/**/*.zip  binary
 
