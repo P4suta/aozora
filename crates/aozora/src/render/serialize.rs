@@ -126,6 +126,12 @@ pub(crate) fn requires_verbatim_recovery(out: &LexOutput) -> bool {
                 | Diagnostic::MismatchedContainerClose { .. }
                 | Diagnostic::NestedRuby { .. }
         )
+    }) || out.source_nodes.iter().any(|entry| {
+        matches!(
+            entry.node,
+            NodeRef::Inline(Node::Directive(d)) | NodeRef::BlockLeaf(Node::Directive(d))
+                if matches!(out.store.resolve_str(d.raw), "［＃縦中横］" | "［＃縦中横終わり］")
+        )
     })
 }
 

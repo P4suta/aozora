@@ -2647,6 +2647,27 @@ mod tests {
     }
 
     #[test]
+    fn malformed_notation_preserves_unsanitized_bytes() {
+        for body in [
+            "［＃閉じない",
+            "［＃ここから2字下げ］本文［＃ここで地付き終わり］",
+            "｜漢《か《ん》じ》",
+            "［＃縦中横］※［＃ローマ数字1、1-13-21］",
+        ] {
+            let source = format!("\u{feff}〔e'〕\r\n{body}\r\n市ヶ谷《いちがや》");
+            let view = parse(source.as_str()).expect("valid source").snapshot();
+            assert_ne!(view.normalized_source(), source);
+            assert_eq!(view.to_source().as_bytes(), source.as_bytes());
+            assert_eq!(
+                view.to_source_with(SerializeOptions::default()).as_bytes(),
+                source.as_bytes()
+            );
+            let ruby = view.rubies().last().expect("ruby after recovery");
+            assert_eq!(view.slice(ruby.span()), Some("市ヶ谷《いちがや》"));
+        }
+    }
+
+    #[test]
     fn malformed_recovery_preserves_original_source_coordinates() {
         let source = "\u{feff}〔e'〕［＃閉じない\r\n次";
         let snapshot = Document::new(source).snapshot();
