@@ -1,6 +1,39 @@
 import { expect, it } from 'vitest';
 import * as storage from './storage';
 
+it('isolates undo history by product, document and source', () => {
+  const original = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'sessionStorage',
+  );
+  const items = new Map<string, string>();
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => items.get(key),
+      setItem: (key: string, value: string) => items.set(key, value),
+      removeItem: (key: string) => items.delete(key),
+    },
+  });
+  try {
+    const entry = { doc: 'draft', history: { done: [], undone: [] } };
+    const session = storage.editorHistory?.('aozora', 0);
+    session?.save(entry);
+    expect(session?.read('draft')).toEqual(entry);
+    expect(session.read('different')).toBeNull();
+    expect(storage.editorHistory('aozora', 1).read('draft')).toBeNull();
+    expect(storage.editorHistory('other', 0).read('draft')).toBeNull();
+    for (const key of items.keys()) items.set(key, '{');
+    expect(session.read('draft')).toBeNull();
+    session.save(entry);
+    session.save({ ...entry, doc: 'x'.repeat(2_000_000) });
+    expect(session.read('draft')).toBeNull();
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'sessionStorage', original);
+    else Reflect.deleteProperty(globalThis, 'sessionStorage');
+  }
+});
+
 it('opens shared links without replacing saved text', () => {
   const saved = { active: 0, texts: ['local draft'] };
   const opened = storage.initialDocuments?.(saved, 'shared', 'sample');
