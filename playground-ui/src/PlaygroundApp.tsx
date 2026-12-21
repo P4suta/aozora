@@ -321,7 +321,7 @@ const settingsRowStyle = style({
   minWidth: 0,
 });
 
-const settingsTextStyle = style({
+const labelStackStyle = style({
   display: 'flex',
   flexDirection: 'column',
   minWidth: 0,
@@ -960,7 +960,7 @@ function SettingsContent({
       </Picker>
       {settings.map((setting) => (
         <div className={settingsRowStyle} key={setting.id}>
-          <div className={settingsTextStyle}>
+          <div className={labelStackStyle}>
             <span>{localized(setting.label, locale)}</span>
             <span className={descriptionStyle}>
               {localized(setting.description, locale)}
@@ -1004,17 +1004,31 @@ function CommandContent({
         <div className={emptyStyle}>{message(locale, 'commandEmpty')}</div>
       ) : (
         commands.map((command) => (
-          <ActionButton key={command.id} onPress={() => onRun(command.id)}>
-            <Code />
-            <ActionButtonText>
-              {localized(command.label, locale)}
-            </ActionButtonText>
-            {command.shortcut && (
-              <ActionButtonText slot="description">
-                {command.shortcut}
+          <div className={labelStackStyle} key={command.id}>
+            <ActionButton
+              aria-describedby={
+                command.shortcut ? `shortcut-${command.id}` : undefined
+              }
+              onPress={() => onRun(command.id)}
+            >
+              <Code />
+              <ActionButtonText>
+                {localized(command.label, locale)}
               </ActionButtonText>
+            </ActionButton>
+            {command.shortcut && (
+              <span
+                className={style({
+                  color: 'gray-700',
+                  font: 'body-sm',
+                  textAlign: 'center',
+                })}
+                id={`shortcut-${command.id}`}
+              >
+                {message(locale, 'shortcut')} <kbd>{command.shortcut}</kbd>
+              </span>
             )}
-          </ActionButton>
+          </div>
         ))
       )}
     </div>

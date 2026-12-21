@@ -624,6 +624,42 @@ test.describe('compact desktop action overflow', () => {
   });
 });
 
+for (const width of [320, 1280]) {
+  for (const lang of ['ja', 'en']) {
+    test(`separates shortcuts from command labels at ${width}px in ${lang}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`./?lang=${lang}`);
+      await expect(page.locator('.cm-editor')).toBeVisible();
+      await page.keyboard.press('Control+Shift+P');
+      const dialog = page.getByRole('dialog');
+      const rows = [
+        ['ルビ', 'Ruby', 'Ctrl/⌘+Alt+R'],
+        ['二重山括弧', 'Double angle brackets', 'Ctrl/⌘+Alt+Shift+R'],
+        ['傍点', 'Emphasis dots', 'Ctrl/⌘+Alt+B'],
+      ] as const;
+      for (const [ja, en, shortcut] of rows) {
+        const button = dialog.getByRole('button', {
+          name: lang === 'ja' ? ja : en,
+          exact: true,
+        });
+        await expect(button).toHaveAccessibleDescription(
+          `${lang === 'ja' ? 'ショートカット' : 'Shortcut'} ${shortcut}`,
+        );
+        const keys = dialog.getByText(shortcut, { exact: true });
+        await keys.scrollIntoViewIfNeeded();
+        const label = await button.boundingBox();
+        const hint = await keys.boundingBox();
+        if (!label || !hint) throw new Error('Missing command or shortcut');
+        expect(hint.y).toBeGreaterThanOrEqual(label.y + label.height);
+        expect(hint.x).toBeGreaterThanOrEqual(0);
+        expect(hint.x + hint.width).toBeLessThanOrEqual(width);
+      }
+    });
+  }
+}
+
 test.describe('touch controls', () => {
   test.use({ viewport: MOBILE_VIEWPORT, hasTouch: true });
 

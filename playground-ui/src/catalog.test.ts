@@ -6,6 +6,11 @@ import type { Locale } from './types';
 const locales = ['ja', 'en'] as const satisfies readonly Locale[];
 const placeholderPattern = /\{(\w+)\}/g;
 
+it('identifies keyboard shortcuts separately from command names', () => {
+  expect(message('ja', 'shortcut')).toBe('ショートカット');
+  expect(message('en', 'shortcut')).toBe('Shortcut');
+});
+
 it('announces the new tab before a manual ZIP download', () => {
   expect(message('en', 'archiveDownload')).toBe(
     'Download ZIP (opens a new tab)',
