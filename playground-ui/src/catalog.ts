@@ -16,6 +16,8 @@ const ja = {
   diagnostics: '診断',
   diagnosticsEmpty: '警告やエラーはありません。',
   direction: '組方向',
+  document: '文書 {number}',
+  documents: '文書',
   editor: 'エディタ',
   editorInitializationFailed: 'エディタの初期化に失敗しました。',
   editorInitializationHint:
@@ -33,6 +35,7 @@ const ja = {
   layoutPreview: 'プレビューのみ',
   layoutSplit: '分割',
   more: 'その他',
+  newDocument: '新規文書',
   outline: 'アウトライン',
   outlineEmpty: '見出しがありません。',
   outlineEntryLabel: '{text}、見出しレベル {level}',
@@ -73,6 +76,8 @@ const en: Record<MessageKey, string> = {
   diagnostics: 'Diagnostics',
   diagnosticsEmpty: 'No warnings or errors.',
   direction: 'Writing direction',
+  document: 'Document {number}',
+  documents: 'Documents',
   editor: 'Editor',
   editorInitializationFailed: 'The editor failed to initialize.',
   editorInitializationHint:
@@ -90,6 +95,7 @@ const en: Record<MessageKey, string> = {
   layoutPreview: 'Preview only',
   layoutSplit: 'Split',
   more: 'More',
+  newDocument: 'New document',
   outline: 'Outline',
   outlineEmpty: 'No headings.',
   outlineEntryLabel: '{text}, heading level {level}',
