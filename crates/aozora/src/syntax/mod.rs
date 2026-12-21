@@ -11,6 +11,7 @@ pub(crate) mod degraded;
 pub(crate) mod format;
 pub(crate) mod lint;
 pub(crate) mod node_kind;
+mod rules;
 
 pub(crate) use format::{
     AbsoluteSize, AccentMark, BlockStyles, ColumnCount, EnclosureKind, FontShift, ForwardAttr,
@@ -121,12 +122,7 @@ pub(crate) enum RubyBaseClass {
 #[must_use]
 pub(crate) const fn ruby_base_class(ch: char) -> Option<RubyBaseClass> {
     Some(match ch {
-        '\u{3400}'..='\u{4DBF}'
-        | '\u{4E00}'..='\u{9FFF}'
-        | '\u{F900}'..='\u{FAFF}'
-        | '\u{20000}'..='\u{2FFFF}'
-        | '々'
-        | '〆' => RubyBaseClass::Kanji,
+        ch if rules::is_kanji(ch as u32) => RubyBaseClass::Kanji,
         '\u{3041}'..='\u{3096}' | '\u{309D}'..='\u{309E}' => RubyBaseClass::Hiragana,
         '\u{30A1}'..='\u{30F4}' | '\u{30F7}'..='\u{30FA}' | '\u{30FC}'..='\u{30FE}' => {
             RubyBaseClass::Katakana
@@ -326,8 +322,11 @@ mod tests {
             ('\u{FAFF}', Kanji),
             ('\u{20000}', Kanji),
             ('\u{2FFFF}', Kanji),
+            ('仝', Kanji),
             ('々', Kanji),
             ('〆', Kanji),
+            ('ヶ', Kanji),
+            ('〇', Kanji),
             ('漢', Kanji),
             ('\u{3041}', Hiragana),
             ('\u{3096}', Hiragana),
@@ -368,8 +367,8 @@ mod tests {
             );
         }
         let none_cases: &[char] = &[
-            'ヵ', 'ヶ', '・', '\u{33FF}', '\u{3040}', '\u{3097}', '\u{30FF}', '\u{0390}',
-            '\u{03AA}', '\u{03CA}', ' ', '5', '。',
+            'ヵ', '・', '\u{33FF}', '\u{3040}', '\u{3097}', '\u{30FF}', '\u{0390}', '\u{03AA}',
+            '\u{03CA}', ' ', '5', '。',
         ];
         for &ch in none_cases {
             assert_eq!(

@@ -1543,7 +1543,7 @@ impl Snapshot {
     #[must_use]
     pub fn to_source_with(&self, options: SerializeOptions) -> String {
         if should_recover_verbatim(
-            options.directives == DirectiveNormalization::Off,
+            options == SerializeOptions::default(),
             requires_verbatim_recovery(&self.state.output),
         ) {
             self.source().to_owned()
@@ -2692,6 +2692,27 @@ mod tests {
     }
 
     #[test]
+    fn degraded_rendering_cannot_rewrite_saved_source() {
+        use crate::syntax::degraded::DEGRADED_SAMPLES;
+
+        let source = "甲［＃「甲」は縦中横、行右小書き］";
+        let view = parse(source).expect("valid source").snapshot();
+        let mode = DirectiveNormalization::Degraded;
+        assert!(
+            view.to_html_with(RenderOptions::default().directives(mode))
+                .contains("aozora-combine-upright")
+        );
+        for body in DEGRADED_SAMPLES {
+            let text = format!("甲［＃{body}］");
+            let snapshot = parse(text.as_str()).expect("valid source").snapshot();
+            assert_eq!(
+                snapshot.to_source_with(SerializeOptions::default().directives(mode)),
+                text
+            );
+        }
+    }
+
+    #[test]
     fn malformed_recovery_preserves_original_source_coordinates() {
         let source = "\u{feff}〔e'〕［＃閉じない\r\n次";
         let snapshot = Document::new(source).snapshot();
@@ -2700,8 +2721,38 @@ mod tests {
     }
 
     #[test]
+    fn ruby_ranges_survive_serialization() {
+        for (source, prefix, base, reading) in [
+            ("市ヶ谷《いちがや》", "", "市ヶ谷", "いちがや"),
+            ("数ヶ所《かしょ》", "", "数ヶ所", "かしょ"),
+            ("数｜ヶ所《かしょ》", "数", "ヶ所", "かしょ"),
+            ("数ヵ所《かしょ》", "数ヵ", "所", "かしょ"),
+            ("一〇《X》", "", "一〇", "X"),
+        ] {
+            let original = parse(source).expect("valid source").snapshot();
+            let saved = original.to_source();
+            assert_eq!(saved, source);
+            for snapshot in [original, parse(saved).expect("valid source").snapshot()] {
+                assert!(snapshot.diagnostics().is_empty());
+                let mut rubies = snapshot.rubies();
+                let ruby = rubies.next().expect("one ruby");
+                assert!(rubies.next().is_none());
+                assert_eq!(ruby.base(), Some(base));
+                assert_eq!(ruby.reading(), Some(reading));
+                assert_eq!(snapshot.slice(ruby.span()), source.strip_prefix(prefix));
+                assert_eq!(
+                    snapshot.to_html(),
+                    format!(
+                        "<p>{prefix}<ruby>{base}<rp>(</rp><rt>{reading}</rt><rp>)</rp></ruby></p>\n"
+                    )
+                );
+            }
+        }
+    }
+
+    #[test]
     fn snapshot_separates_literal_markup_from_semantic_nodes() {
-        let snapshot = Document::new("｜青梅《おうめ》 六ヶ《むつか》 ｜ ［＃閉じない").snapshot();
+        let snapshot = Document::new("｜青梅《おうめ》 六ヵ《むつか》 ｜ ［＃閉じない").snapshot();
         let literal = snapshot.literal_markup();
         assert_eq!(literal.len(), 3);
         assert_eq!(literal[0].kind(), LiteralMarkupKind::RubyDelimiters);

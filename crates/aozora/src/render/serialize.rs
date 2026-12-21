@@ -46,16 +46,26 @@ pub enum DirectiveNormalization {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SerializeOptions {
-    pub(crate) directives: DirectiveNormalization,
+    directives: DirectiveNormalization,
 }
 
 impl SerializeOptions {
     /// Select how to normalize directives.
+    /// Saving limits `Degraded` to `Canonical` because lossy reductions only apply to HTML.
     #[must_use]
     pub fn directives(mut self, level: DirectiveNormalization) -> Self {
-        self.directives = level;
+        self.directives = match level {
+            DirectiveNormalization::Off => DirectiveNormalization::Off,
+            DirectiveNormalization::Canonical | DirectiveNormalization::Degraded => {
+                DirectiveNormalization::Canonical
+            }
+        };
         self
     }
+}
+
+pub(super) fn source_for_render(out: &LexOutput, directives: DirectiveNormalization) -> String {
+    serialize_with(out, SerializeOptions { directives })
 }
 
 #[must_use]
@@ -443,6 +453,11 @@ fn ruby_needs_bar(base_run: &[Content], predecessor: RubyPredecessor, store: &No
 }
 
 fn emit_format<W: Write>(f: &ForwardFormat, store: &NodeStore, out: &mut W) -> fmt::Result {
+    if f.attr == ForwardAttr::CombineUpright && f.origin == ForwardOrigin::SelfContained {
+        out.write_str("［＃縦中横］")?;
+        emit_content_range(f.target, store, out)?;
+        return out.write_str("［＃縦中横終わり］");
+    }
     if matches!(f.origin, ForwardOrigin::Reclaimed | ForwardOrigin::Detached) {
         if matches!(f.payload, ForwardPayload::QuotedTarget(_)) {
             emit_content_range(f.target, store, out)?;

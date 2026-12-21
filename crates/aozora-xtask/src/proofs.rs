@@ -16,6 +16,27 @@ pub(crate) struct Subject {
     output: &'static str,
 }
 
+pub(crate) const FORWARD: Subject = Subject {
+    source: "crates/aozora/src/pipeline/lexer/classify/forward/rules.rs",
+    production: "proofs::complete_referent",
+    rejecting: &[
+        "rejecting_controls::accept_partial_target",
+        "rejecting_controls::discard_adjacent_target",
+    ],
+    output: "target/forward-proofs",
+};
+
+pub(crate) const NOTATION: Subject = Subject {
+    source: "crates/aozora/src/syntax/rules.rs",
+    production: "proofs::kanji_membership",
+    rejecting: &[
+        "rejecting_controls::split_small_ke",
+        "rejecting_controls::include_small_ka",
+        "rejecting_controls::split_ideographic_zero",
+    ],
+    output: "target/notation-proofs",
+};
+
 pub(crate) const DEVELOPER: Subject = Subject {
     source: "crates/aozora-xtask/src/developer/rules.rs",
     production: "proofs::timestamps_require_a_nonfuture_check_within_the_exact_freshness_window",

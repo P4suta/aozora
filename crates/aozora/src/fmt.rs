@@ -79,9 +79,7 @@ mod tests {
 
     #[test]
     fn fix_rewrites_flagged_near_miss_only_when_opted_in() {
-        let fix = SerializeOptions {
-            directives: DirectiveNormalization::Canonical,
-        };
+        let fix = SerializeOptions::default().directives(DirectiveNormalization::Canonical);
         let near_miss = "あ［＃字下げ終わり］";
         assert!(
             format_source(near_miss).contains("［＃字下げ終わり］"),

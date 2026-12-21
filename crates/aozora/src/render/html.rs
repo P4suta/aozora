@@ -8,7 +8,7 @@ use crate::syntax::ast::{LexOutput, Node, NodeRef, NodeStore};
 
 use crate::render::MAX_NESTED_SOURCE_DEPTH;
 use crate::render::render_node::render_with_depth;
-use crate::render::serialize::{DirectiveNormalization, SerializeOptions, serialize_with};
+use crate::render::serialize::{DirectiveNormalization, source_for_render};
 use crate::render::spelling::html::{RenderState, escape_text, escape_text_chunk};
 use crate::render::walk::{NewlineSink, SentinelKind, WalkSink, walk_with_newlines};
 
@@ -34,7 +34,7 @@ impl RenderOptions {
 // ADR-0026 confines lossy reductions to this temporary render buffer.
 #[must_use]
 pub(crate) fn render_html_normalized(out: &LexOutput, level: DirectiveNormalization) -> String {
-    let normalized = serialize_with(out, SerializeOptions { directives: level });
+    let normalized = source_for_render(out, level);
     render_html(&lex(&normalized))
 }
 

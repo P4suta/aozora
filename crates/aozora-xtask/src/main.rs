@@ -66,6 +66,8 @@ enum Cmd {
     Deps(DepsArgs),
     /// Set up portable developer commands and inspect local prerequisites.
     Developer(developer::DeveloperArgs),
+    /// Check notation rules and their rejecting controls.
+    NotationProofs,
     /// Run and replay fuzz targets without treating infrastructure failures as crashes.
     Fuzz(fuzz::FuzzArgs),
     /// Build and inspect corpus archives.
@@ -355,6 +357,9 @@ fn main() {
         Cmd::Trace(args) => trace::dispatch(args),
         Cmd::Deps(args) => deps::dispatch(&args),
         Cmd::Developer(args) => developer::dispatch(args),
+        Cmd::NotationProofs => [proofs::NOTATION, proofs::FORWARD]
+            .into_iter()
+            .try_for_each(|subject| proofs::verify(Path::new("."), subject)),
         Cmd::Fuzz(args) => fuzz::dispatch(args),
         Cmd::Corpus(args) => corpus::dispatch(&args),
         Cmd::Ci(args) => ci::run(&args),
@@ -740,6 +745,13 @@ fn days_in_month(y: u32, m: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notation_proofs_accepts_no_filters() {
+        let cli = Cli::parse_from(["xtask", "notation-proofs"]);
+        assert!(matches!(cli.command, Cmd::NotationProofs));
+        assert!(Cli::try_parse_from(["xtask", "notation-proofs", "--skip"]).is_err());
+    }
 
     #[test]
     fn derive_basename_strips_directory_and_extension() {
