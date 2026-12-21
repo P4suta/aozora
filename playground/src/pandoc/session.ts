@@ -1,7 +1,5 @@
 import { pandocCommands, writers } from './catalog';
 
-export { availableWriters, selectSession, session } from './menu';
-
 export interface WriterRequest {
   module: WebAssembly.Module;
   html: string;

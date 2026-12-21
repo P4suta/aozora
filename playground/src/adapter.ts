@@ -8,7 +8,7 @@ import type {
 import wasmPackage from '../../crates/aozora-wasm/pkg/package.json';
 import type { EngineAwareEditorController } from './editor-controller';
 import { setEditorLocale } from './i18n';
-import { availableWriters } from './pandoc/session';
+import { availableWriters } from './pandoc/menu';
 import { createRetryableLoader } from './retryableLoader';
 import { DEFAULT_SAMPLE_ID, readWork, SAMPLES, WORK_URL } from './samples';
 

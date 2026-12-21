@@ -1,7 +1,6 @@
 import { ToastQueue } from '@react-spectrum/s2/Toast';
 import { exportPage } from '../printable';
-import { writers } from './catalog';
-import { connect, selectSession, session } from './session';
+import { selectSession, session } from './menu';
 import { verifyPandoc } from './verified';
 
 let checking = false;
@@ -25,6 +24,7 @@ export function runPandoc(doc: Document, name: string, html?: string) {
       try {
         const module = await verifyPandoc(file);
         if (!module) throw new Error('Unsupported module');
+        const { connect } = await import('./session');
         const worker = new Worker(
           new URL('./writer.worker.ts', import.meta.url),
           { type: 'module' },
@@ -52,8 +52,9 @@ export function runPandoc(doc: Document, name: string, html?: string) {
     selectSession();
     return true;
   }
-  const extension = writers.get(name);
-  if (!session || !extension || html === undefined) return false;
+  if (!session || session.closed() || html === undefined) return false;
+  const extension = session.extension(name);
+  if (!extension) return false;
   session
     .write(name, writerInput(doc, html))
     .then((file) => {

@@ -1,8 +1,12 @@
 import { expect, it } from 'vitest';
 import { aozoraPlaygroundAdapter } from '../adapter';
 import { runPandoc } from './commands';
+import { selectSession } from './menu';
 
-it('hides Pandoc writers when the editor worker stops', async () => {
+it('rejects stale Pandoc commands when the worker stops', async () => {
+  const environment = 'happy-dom';
+  const doc =
+    globalThis.document ?? new (await import(environment)).Window().document;
   const sessions = await import('./session');
   const worker = Object.assign(new EventTarget(), {
     postMessage() {},
@@ -11,13 +15,14 @@ it('hides Pandoc writers when the editor worker stops', async () => {
   const client = sessions.connect(worker, {} as WebAssembly.Module);
   const ids = () => aozoraPlaygroundAdapter.commands.map(({ id }) => id);
   try {
-    sessions.selectSession?.(client);
+    selectSession(client);
     expect(ids()).toContain('aozora.pandoc.docx');
     worker.dispatchEvent(new Event('error'));
     expect(ids()).not.toContain('aozora.pandoc.docx');
     expect(ids()).toContain('aozora.pandoc.choose');
+    expect(runPandoc(doc, 'docx', '本文')).toBe(false);
   } finally {
-    sessions.selectSession?.();
+    selectSession();
   }
 });
 
