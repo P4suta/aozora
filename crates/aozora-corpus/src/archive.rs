@@ -811,18 +811,25 @@ impl ArchiveBuilder {
             use std::os::unix::fs::PermissionsExt as _;
             builder.permissions(fs::Permissions::from_mode(ARCHIVE_FILE_MODE))
         };
-        let mut temporary = builder.tempfile_in(parent)?;
+        let temporary = builder.tempfile_in(parent)?;
         if let Some(permissions) = permissions {
             temporary.as_file().set_permissions(permissions)?;
         }
-        temporary.write_all(&out)?;
-        temporary.as_file().sync_all()?;
-        temporary
+        stage_archive(temporary, &out)?
             .persist(&path)
             .map_err(|error| ArchiveError::Io(error.error))?;
         sync_directory(parent)?;
         Ok(total_len_u64)
     }
+}
+
+fn stage_archive(
+    mut writer: tempfile::NamedTempFile,
+    bytes: &[u8],
+) -> io::Result<tempfile::TempPath> {
+    writer.write_all(bytes)?;
+    writer.as_file().sync_all()?;
+    Ok(writer.into_temp_path())
 }
 
 fn archive_destination(path: &Path) -> io::Result<PathBuf> {
@@ -1464,6 +1471,36 @@ mod tests {
             .permissions()
             .mode();
         assert_eq!(archive_mode & 0o777, reference_mode & 0o777);
+    }
+
+    #[test]
+    fn staging_closes_the_archive_writer_before_replacement() {
+        let writer = tempfile::NamedTempFile::new().expect("temporary archive");
+        #[cfg(unix)]
+        let probe = {
+            let file = fs::File::open(writer.path()).expect("open independent handle");
+            writer.as_file().try_lock().expect("lock writer");
+            assert!(matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock)));
+            file
+        };
+        #[cfg(windows)]
+        let probe = {
+            use std::os::windows::fs::OpenOptionsExt as _;
+            let mut options = fs::OpenOptions::new();
+            options.read(true).share_mode(0);
+            assert!(options.open(writer.path()).is_err());
+            options
+        };
+
+        let staged = stage_archive(writer, b"archive").expect("stage archive");
+
+        #[cfg(unix)]
+        probe.try_lock().expect("lock after closing the writer");
+        #[cfg(unix)]
+        drop(probe);
+        #[cfg(windows)]
+        drop(probe.open(&staged).expect("open without sharing"));
+        assert_eq!(fs::read(staged).expect("read staged bytes"), b"archive");
     }
 
     #[test]

@@ -415,8 +415,18 @@ mod tests {
         command
             .get_args()
             .find_map(|argument| argument.to_str()?.strip_prefix("-artifact_prefix="))
+            .and_then(|prefix| prefix.strip_suffix('/'))
             .map(PathBuf::from)
             .unwrap()
+    }
+
+    #[test]
+    fn artifact_fixture_preserves_the_native_directory() {
+        let (_root, project) = fixture();
+        let directory = artifacts(&project.engine(&project.root));
+        assert_eq!(directory.as_os_str(), project.root.as_os_str());
+        fs::write(directory.join("fixture"), b"contents").unwrap();
+        assert_eq!(fs::read(project.root.join("fixture")).unwrap(), b"contents");
     }
 
     fn build(project: &Project, command: &Command) {
