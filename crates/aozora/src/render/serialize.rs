@@ -13,7 +13,8 @@ use crate::render::spelling::source::{
     emit_section_break, heading_level_word, heading_style_keyword,
 };
 use crate::render::walk::{SentinelKind, WalkSink, walk};
-use crate::spec::Diagnostic;
+use crate::spec::{Diagnostic, NormalizedOffset};
+use crate::syntax::accent::ruby_word;
 use crate::syntax::ast::{
     AngleQuote, Content, ContentRange, Directive, ForwardFormat, ForwardPayload, Gaiji,
     GaijiCanonicalOwned, Heading, HeadingHint, Illustration, Kaeriten, LexOutput, MarginNote, Node,
@@ -183,6 +184,23 @@ struct SerializeSink<'a, W: Write> {
 }
 
 impl<W: Write> WalkSink for SerializeSink<'_, W> {
+    fn on_node_at(
+        &mut self,
+        kind: SentinelKind,
+        node: NodeRef,
+        (out, offset): (&LexOutput, NormalizedOffset),
+    ) -> fmt::Result {
+        if let NodeRef::Inline(Node::Ruby(ruby)) | NodeRef::BlockLeaf(Node::Ruby(ruby)) = node
+            && ruby.side == RubySide::Right
+            && self.predecessor != RubyPredecessor::Bar
+            && implicit_accent_word(out, offset, ruby.base)
+        {
+            self.predecessor = RubyPredecessor::Boundary;
+            return emit_right_ruby(&ruby, self.store, self.out);
+        }
+        self.on_node(kind, node)
+    }
+
     fn on_text(&mut self, text: &str) -> fmt::Result {
         self.out.write_str(text)?;
         self.predecessor = self.predecessor.after_text(text);
@@ -218,6 +236,22 @@ impl<W: Write> WalkSink for SerializeSink<'_, W> {
             _ => Ok(()),
         }
     }
+}
+
+fn implicit_accent_word(out: &LexOutput, offset: NormalizedOffset, base: ContentRange) -> bool {
+    let Some(text) = out.store.content_range_as_plain(base) else {
+        return false;
+    };
+    ruby_word(text).is_some()
+        && out
+            .source_nodes
+            .binary_search_by_key(&offset.get(), |entry| entry.normalized_offset.get())
+            .is_ok_and(|index| {
+                out.source_nodes[index]
+                    .source_span
+                    .slice(&out.sanitized)
+                    .starts_with('〔')
+            })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -464,6 +498,10 @@ fn emit_ruby<W: Write>(
     if ruby_needs_bar(store.resolve_content_range(r.base), predecessor, store) {
         out.write_char('｜')?;
     }
+    emit_right_ruby(r, store, out)
+}
+
+fn emit_right_ruby<W: Write>(r: &Ruby, store: &NodeStore, out: &mut W) -> fmt::Result {
     emit_content_range(r.base, store, out)?;
     out.write_char('《')?;
     emit_content_range(r.reading, store, out)?;
@@ -811,6 +849,21 @@ mod tests {
             "※［＃「特のへん＋廴＋聿」、第3水準1-87-71］陀《かん※［＃「特のへん＋廴＋聿」、第3水準1-87-71］》",
         ] {
             assert_parity(src);
+        }
+    }
+
+    #[test]
+    fn accent_ruby_preserves_its_marker_through_composition() {
+        for marker in ["", "｜"] {
+            for (word, composed) in [("E'tude", "Étude"), ("OE&uvre", "Œuvre")] {
+                let source = format!("前{marker}〔{word}〕《読み》後");
+                let before = crate::parse(source).expect("source").snapshot();
+                let saved = before.to_source();
+                assert_eq!(saved, format!("前{marker}〔{composed}〕《読み》後"));
+                let after = crate::parse(saved.as_str()).expect("saved").snapshot();
+                assert_eq!(after.to_html(), before.to_html());
+                assert_eq!(after.to_source(), saved);
+            }
         }
     }
 

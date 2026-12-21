@@ -42,6 +42,15 @@ pub(crate) trait WalkSink {
     fn on_text(&mut self, text: &str) -> fmt::Result;
 
     fn on_node(&mut self, kind: SentinelKind, node: NodeRef) -> fmt::Result;
+
+    fn on_node_at(
+        &mut self,
+        kind: SentinelKind,
+        node: NodeRef,
+        _location: (&LexOutput, NormalizedOffset),
+    ) -> fmt::Result {
+        self.on_node(kind, node)
+    }
 }
 
 pub(crate) trait NewlineSink: WalkSink {
@@ -68,8 +77,9 @@ fn handle_sentinel<S: WalkSink>(
         sink.on_text(&normalized[*cursor..cand])?;
     }
     let byte_pos = u32::try_from(cand).expect("normalized fits u32 per sanitize-stage cap");
-    if let Some(node) = out.registry.node_at(NormalizedOffset::new(byte_pos)) {
-        sink.on_node(kind, node)?;
+    let offset = NormalizedOffset::new(byte_pos);
+    if let Some(node) = out.registry.node_at(offset) {
+        sink.on_node_at(kind, node, (out, offset))?;
     }
     *cursor = cand + SENTINEL_BYTE_LEN;
     Ok(())
