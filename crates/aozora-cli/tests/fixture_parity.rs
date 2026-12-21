@@ -1,5 +1,8 @@
 //! CLI output parity with the shared conformance fixtures.
 
+use std::error::Error;
+use std::fs;
+
 use aozora_conformance::{RenderFixture, fixtures_root};
 
 mod common;
@@ -62,6 +65,39 @@ fn walk(
             fx.name
         );
     }
+}
+
+#[test]
+fn shared_fixtures_match_official_notation_examples() -> Result<(), Box<dyn Error>> {
+    let fixtures = load();
+    let vectors = fixtures_root().join("../spec-vectors/vectors");
+    for name in ["ruby_ichigaya", "tate_chu_yoko_gaiji"] {
+        let path = vectors.join(name).join("vector.json");
+        let vector: serde_json::Value = serde_json::from_slice(&fs::read(path)?)?;
+        let case = format!("render/{name}");
+        let fixture = fixtures.iter().find(|fx| fx.name == case);
+        assert_eq!(
+            fixture.map(|fx| fx.source.as_str()),
+            vector["source"].as_str(),
+            "{name}"
+        );
+        let fx = fixture.ok_or(case)?;
+        let expected = &vector["expected"];
+        assert_eq!(fx.expected_html.as_deref(), expected["html"].as_str());
+        assert_eq!(
+            fx.expected_serialize.as_deref(),
+            expected["serialize"].as_str()
+        );
+        for (field, wire) in [
+            ("nodes", &fx.expected_nodes),
+            ("pairs", &fx.expected_pairs),
+            ("diagnostics", &fx.expected_diagnostics),
+        ] {
+            let envelope: serde_json::Value = serde_json::from_str(wire.as_deref().ok_or(field)?)?;
+            assert_eq!(envelope["data"], expected[field], "{name}: {field}");
+        }
+    }
+    Ok(())
 }
 
 #[test]
