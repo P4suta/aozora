@@ -395,7 +395,7 @@ mod tests {
     #[test]
     fn only_kani_harness_modules_skip_notation_mutations() {
         let root = super::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        for subject in &[super::LENGTHS, super::PAIRING] {
+        for subject in super::notation_subjects() {
             let code = super::fs::read_to_string(root.join(subject.source)).expect("rule source");
             let modules = super::iter::once(subject.production)
                 .chain(subject.rejecting.iter().copied())
