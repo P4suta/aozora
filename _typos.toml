@@ -6,6 +6,7 @@ extend-ignore-identifiers-re = [
 
 [default.extend-words]
 afm = "afm"
+opf = "opf"
 bre = "bre"
 Dostoyevsky = "Dostoyevsky"
 Fyodor = "Fyodor"
