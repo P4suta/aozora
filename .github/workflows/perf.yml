@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   perf-gate:
+    name: perf-gate
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -20,11 +21,11 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev valgrind
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just
+          install_args: rust@1.100.1 just
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: scheduled-perf
