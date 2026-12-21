@@ -11,6 +11,7 @@ pub(crate) mod degraded;
 pub(crate) mod format;
 pub(crate) mod lint;
 pub(crate) mod node_kind;
+mod rules;
 
 pub(crate) use format::{
     AbsoluteSize, AccentMark, BlockStyles, ColumnCount, EnclosureKind, FontShift, ForwardAttr,
@@ -121,14 +122,7 @@ pub(crate) enum RubyBaseClass {
 #[must_use]
 pub(crate) const fn ruby_base_class(ch: char) -> Option<RubyBaseClass> {
     Some(match ch {
-        '\u{3400}'..='\u{4DBF}'
-        | '\u{4E00}'..='\u{9FFF}'
-        | '\u{F900}'..='\u{FAFF}'
-        | '\u{20000}'..='\u{2FFFF}'
-        | '々'
-        | '〆'
-        | '〇'
-        | 'ヶ' => RubyBaseClass::Kanji,
+        ch if rules::is_kanji(ch as u32) => RubyBaseClass::Kanji,
         '\u{3041}'..='\u{3096}' | '\u{309D}'..='\u{309E}' => RubyBaseClass::Hiragana,
         '\u{30A1}'..='\u{30F4}' | '\u{30F7}'..='\u{30FA}' | '\u{30FC}'..='\u{30FE}' => {
             RubyBaseClass::Katakana

@@ -16,6 +16,17 @@ pub(crate) struct Subject {
     output: &'static str,
 }
 
+pub(crate) const NOTATION: Subject = Subject {
+    source: "crates/aozora/src/syntax/rules.rs",
+    production: "proofs::kanji_membership",
+    rejecting: &[
+        "rejecting_controls::split_small_ke",
+        "rejecting_controls::include_small_ka",
+        "rejecting_controls::split_ideographic_zero",
+    ],
+    output: "target/notation-proofs",
+};
+
 pub(crate) const DEVELOPER: Subject = Subject {
     source: "crates/aozora-xtask/src/developer/rules.rs",
     production: "proofs::timestamps_require_a_nonfuture_check_within_the_exact_freshness_window",
