@@ -270,6 +270,47 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires the pinned Lean toolchain"]
+    fn delimiter_transitions_match_lean() {
+        use std::path::Path;
+        use std::process::Command;
+
+        let output = Command::new("lean")
+            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .args(["-DwarningAsError=true", "--run", "tools/Ruby.lean", "pairs"])
+            .output()
+            .expect("start Lean");
+        assert!(output.status.success(), "{output:?}");
+        let decisions = String::from_utf8(output.stdout).expect("UTF-8 decisions");
+        let mut lines = decisions.lines();
+        let closes = PairKind::ALL.iter().map(|k| k.close_str()).chain(["\n"]);
+        let mut prefixes = vec![String::new()];
+        for depth in 0..=3 {
+            for prefix in &prefixes {
+                for close in closes.clone() {
+                    let source = format!("{prefix}{close}");
+                    let mut stream = pair(tokenize(&source));
+                    assert!(stream.nth(depth).is_some());
+                    let opening = stream.links().first().map_or(0, |link| {
+                        prefix[..link.open.start as usize].chars().count() + 1
+                    });
+                    let actual = format!("{opening} {}", stream.stack.len());
+                    assert_eq!(lines.next(), Some(actual.as_str()), "{source:?}");
+                }
+            }
+            prefixes = prefixes
+                .iter()
+                .flat_map(|prefix| {
+                    PairKind::ALL
+                        .iter()
+                        .map(move |k| format!("{prefix}{}", k.open_str()))
+                })
+                .collect();
+        }
+        assert_eq!(lines.next(), None);
+    }
+
+    #[test]
     fn empty_input_yields_no_events() {
         let (events, diagnostics) = run("");
         assert_eq!(events, Vec::<PairEvent>::new());

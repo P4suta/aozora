@@ -251,6 +251,7 @@ notation-proofs:
     just notation-model > target/ruby-needs-bar.txt
     cargo nextest run -p aozora-xtask --test notation --run-ignored only --no-tests fail
     AOZORA_RUBY_TABLE="$PWD/target/ruby-needs-bar.txt" cargo nextest run -p aozora --lib --run-ignored only --no-tests fail -E 'test(=render::serialize::tests::ruby_markers_match_lean)'
+    cargo nextest run -p aozora --lib --run-ignored only --no-tests fail -E 'test(=pipeline::lexer::pair::tests::delimiter_transitions_match_lean)'
     cargo run -p aozora-xtask -q -- notation-proofs
 
 [doc("Prove the fuzz result classification and reject unsupported crash reports.")]
