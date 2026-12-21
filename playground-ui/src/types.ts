@@ -77,6 +77,7 @@ export interface PlaygroundProduct {
 }
 
 export interface EditorController {
+  syncScroll?(preview: HTMLElement, direction: WritingDirection): () => void;
   setValue(value: string): void;
   focus(): void;
   revealRange(range: TextRange): void;

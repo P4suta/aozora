@@ -604,10 +604,12 @@ function EditorMount({
 function PreviewMount({
   adapter,
   direction,
+  editor,
   html,
 }: {
   readonly adapter: PlaygroundAdapter;
   readonly direction: WritingDirection;
+  readonly editor: EditorController | null;
   readonly html: string;
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -630,6 +632,11 @@ function PreviewMount({
   useEffect(() => {
     controllerRef.current?.update(html, direction);
   }, [direction, html]);
+
+  useEffect(() => {
+    const preview = mountRef.current;
+    if (preview) return editor?.syncScroll?.(preview, direction);
+  }, [direction, editor]);
 
   return (
     <div
@@ -1050,6 +1057,7 @@ function PreviewPane({
   analysisError,
   diagnosticsExpanded,
   direction,
+  editor,
   locale,
   onDiagnosticsExpandedChange,
   onDirectionChange,
@@ -1061,6 +1069,7 @@ function PreviewPane({
   readonly analysisError: boolean;
   readonly diagnosticsExpanded: boolean;
   readonly direction: WritingDirection;
+  readonly editor: EditorController | null;
   readonly locale: Locale;
   readonly onDiagnosticsExpandedChange: (expanded: boolean) => void;
   readonly onDirectionChange: (direction: WritingDirection) => void;
@@ -1086,6 +1095,7 @@ function PreviewPane({
         <PreviewMount
           adapter={adapter}
           direction={direction}
+          editor={editor}
           html={analysis.html}
         />
       </div>
@@ -1691,6 +1701,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
         analysisError={analysisError}
         diagnosticsExpanded={diagnosticsExpanded}
         direction={preferences.writingDirection}
+        editor={editorController}
         locale={locale}
         onDiagnosticsExpandedChange={setDiagnosticsExpanded}
         onDirectionChange={(direction) =>
