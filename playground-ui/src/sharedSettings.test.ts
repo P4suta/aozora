@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
-import { loadPreferences, loadSettingValues } from './storage';
+import * as storage from './storage';
+
+const { loadPreferences, loadSettingValues } = storage;
 
 const label = { ja: '外字', en: 'Gaiji' };
 const settings = [
@@ -11,6 +13,14 @@ const settings = [
     defaultValue: true,
   },
 ];
+
+it('shares only supported flags from the current editor', () => {
+  const values = { gaijiInlayHints: false, privateOption: true };
+  expect(storage.sharedEditorFlags?.('vertical', settings, values)).toEqual({
+    vertical: true,
+    inlay: false,
+  });
+});
 
 it('reads only supported editor flags from the shared URL', () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'location');

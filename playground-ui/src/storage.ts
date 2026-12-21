@@ -201,6 +201,18 @@ export function loadSettingValues(
   return values;
 }
 
+export function sharedEditorFlags(
+  direction: WritingDirection,
+  settings: readonly PlaygroundSetting[],
+  values: Readonly<Record<string, boolean>>,
+): Record<string, boolean> {
+  const flags: Record<string, boolean> = { vertical: direction === 'vertical' };
+  for (const { id, shareKey, defaultValue } of settings) {
+    if (shareKey) flags[shareKey] = values[id] ?? defaultValue;
+  }
+  return flags;
+}
+
 export function saveSettingValues(
   productId: string,
   values: Readonly<Record<string, boolean>>,
