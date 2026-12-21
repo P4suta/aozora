@@ -88,6 +88,7 @@ import type {
   TextRange,
   WritingDirection,
 } from './types';
+import { connectWindows } from './windowSession';
 
 const POST_PAINT_WORK_DELAY_MS = 100;
 
@@ -1162,7 +1163,100 @@ function LayoutControl({
   );
 }
 
+function CollaborationGuest({
+  adapter,
+  locale,
+}: PlaygroundAppProps & { readonly locale: Locale }) {
+  const parent = useRef<HTMLDivElement>(null);
+  const session = useRef<AbortController | null>(null);
+  const [status, setStatus] = useState<
+    'guestWaiting' | 'guestEditing' | 'guestEnded' | 'collaborationFailed'
+  >('guestWaiting');
+  const [source, setSource] = useState('');
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = message(locale, 'collaboration');
+    adapter.setLocale?.(locale);
+    const connection = new AbortController();
+    const { signal } = connection;
+    session.current = connection;
+    let editor: EditorController | undefined;
+    let text = '';
+    signal.addEventListener('abort', () => {
+      queueMicrotask(() => editor?.destroy());
+      if (session.current !== connection) return;
+      setSource(text);
+      setStatus(
+        signal.reason === 'timeout' || signal.reason === 'error'
+          ? 'collaborationFailed'
+          : 'guestEnded',
+      );
+    });
+    async function start() {
+      await adapter.initialize();
+      if (signal.aborted || !parent.current) return;
+      editor = await adapter.createEditor(parent.current, '', (value) => {
+        text = value;
+      });
+      if (signal.aborted) {
+        editor.destroy();
+        return;
+      }
+      await connectWindows(editor, 'guest', window.opener, connection);
+      if (!signal.aborted) setStatus('guestEditing');
+    }
+    void start().catch(() => connection.abort('error'));
+    return () => {
+      session.current = null;
+      connection.abort();
+    };
+  }, [adapter, locale]);
+
+  const ended = status === 'guestEnded' || status === 'collaborationFailed';
+  return (
+    <Provider background="base" locale={locale} styles={shellStyle}>
+      <header className={paneHeaderStyle}>
+        <h1 className={brandNameStyle}>{message(locale, 'collaboration')}</h1>
+        {!ended && (
+          <ActionButton onPress={() => session.current?.abort()}>
+            {message(locale, 'endCollaboration')}
+          </ActionButton>
+        )}
+      </header>
+      <main className={paneStyle}>
+        <div className={paneHeaderStyle} role="status">
+          {message(locale, status)}
+        </div>
+        {ended ? (
+          <div className={scrollAreaStyle}>
+            <pre className={guideExampleStyle}>{source}</pre>
+          </div>
+        ) : (
+          <div
+            className={`playground-editor-host ${editorSessionStyle}`}
+            inert={status !== 'guestEditing'}
+            ref={parent}
+          />
+        )}
+      </main>
+    </Provider>
+  );
+}
+
 export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
+  const { hash } = window.location;
+  if (hash === '#coedit-en' || hash === '#coedit-ja') {
+    return (
+      <CollaborationGuest
+        adapter={adapter}
+        locale={hash === '#coedit-ja' ? 'ja' : 'en'}
+      />
+    );
+  }
+  return <Workspace adapter={adapter} />;
+}
+
+function Workspace({ adapter }: PlaygroundAppProps) {
   const boot = useMemo(() => initialSource(adapter), [adapter]);
   const [documents, setDocuments] = useState(boot.initial);
   const [loaded, setLoaded] = useState(false);
