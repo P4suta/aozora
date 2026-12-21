@@ -117,7 +117,10 @@ export function readSharedSource(url: URL): SharedSourceResult {
   }
 }
 
-export async function copyShareUrl(source: string): Promise<void> {
+export async function copyShareUrl(
+  source: string,
+  flags: Readonly<Record<string, boolean>> = {},
+): Promise<void> {
   if (source.length > SHARE_SOURCE_LIMIT) {
     throw new ShareUrlTooLongError();
   }
@@ -125,6 +128,10 @@ export async function copyShareUrl(source: string): Promise<void> {
   url.searchParams.delete('text');
   url.searchParams.delete('c');
   url.hash = encodeSourceHash(source);
+  for (const [key, value] of Object.entries(flags)) {
+    url.searchParams.delete(key);
+    url.hash += `&${encodeURIComponent(key)}=${Number(value)}`;
+  }
   if (url.toString().length > SHARE_URL_LIMIT) {
     throw new ShareUrlTooLongError();
   }

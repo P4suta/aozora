@@ -1,4 +1,8 @@
-import type { EditorController, TextRange } from '@aozora/playground-ui';
+import type {
+  EditorController,
+  TextRange,
+  WritingDirection,
+} from '@aozora/playground-ui';
 import { forceLinting } from '@codemirror/lint';
 import { Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -21,6 +25,63 @@ import { halfToFullWidthFilter } from './editor/onType';
 export interface EngineAwareEditorController extends EditorController {
   enableEngineFeatures(): void;
   refreshLocale(): void;
+}
+
+type Pane = EventTarget & {
+  readonly firstElementChild?: Element | null;
+} & Pick<
+    HTMLElement,
+    | 'clientHeight'
+    | 'clientWidth'
+    | 'scrollTop'
+    | 'scrollLeft'
+    | 'scrollHeight'
+    | 'scrollWidth'
+  >;
+
+export function syncScroll(
+  editor: Pane,
+  preview: Pane,
+  direction: WritingDirection,
+): () => void {
+  const vertical = direction === 'vertical';
+  const axis = vertical ? 'scrollLeft' : 'scrollTop';
+  let pending: { pane: Pane; position: number } | undefined;
+  const sync = (fromEditor: boolean) => {
+    const source = fromEditor ? editor : preview;
+    const position = fromEditor ? editor.scrollTop : preview[axis];
+    if (source === pending?.pane && position === pending.position) {
+      pending = undefined;
+      return;
+    }
+    const height = editor.scrollHeight - editor.clientHeight;
+    const range = vertical
+      ? preview.clientWidth - preview.scrollWidth
+      : preview.scrollHeight - preview.clientHeight;
+    if (height <= 0 || !range) return;
+    const target = fromEditor ? preview : editor;
+    const property = fromEditor ? axis : 'scrollTop';
+    const next = fromEditor
+      ? (editor.scrollTop / height) * range
+      : (preview[axis] / range) * height;
+    if (Math.abs(target[property] - next) > 0.5) {
+      target[property] = next;
+      pending = { pane: target, position: target[property] };
+    }
+  };
+  const fromEditor = () => sync(true);
+  const fromPreview = () => sync(false);
+  const content = preview.firstElementChild;
+  const observer = content ? new ResizeObserver(fromEditor) : undefined;
+  if (content) observer?.observe(content);
+  editor.addEventListener('scroll', fromEditor);
+  preview.addEventListener('scroll', fromPreview);
+  fromEditor();
+  return () => {
+    observer?.disconnect();
+    editor.removeEventListener('scroll', fromEditor);
+    preview.removeEventListener('scroll', fromPreview);
+  };
 }
 
 export function createEditor(
@@ -50,6 +111,8 @@ export function createEditor(
 
   return {
     enableEngineFeatures,
+    syncScroll: (preview, direction) =>
+      syncScroll(view.scrollDOM, preview, direction),
     refreshLocale() {
       view.dispatch({
         effects: localeCompartment.reconfigure(aozoraLocaleExtensions()),

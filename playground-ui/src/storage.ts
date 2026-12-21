@@ -75,6 +75,17 @@ function queryLocale(): Locale | null {
   }
 }
 
+function sharedFlag(key: string): boolean | undefined {
+  const href = globalThis.location?.href;
+  if (!href) return undefined;
+  const url = new URL(href);
+  const flags = new URLSearchParams(url.hash.slice(1));
+  const value = flags.get(key) ?? url.searchParams.get(key);
+  if (value === '0') return false;
+  if (value === '1') return true;
+  return undefined;
+}
+
 export function defaultPreferences(): UserPreferences {
   return {
     colorScheme: 'auto',
@@ -134,11 +145,12 @@ export function loadPreferences(): UserPreferences {
         ? combined.outlineOpen
         : defaults.outlineOpen,
   };
-  if (
-    migrationPending &&
-    write(PREFERENCES_KEY, JSON.stringify(preferences))
-  ) {
+  if (migrationPending && write(PREFERENCES_KEY, JSON.stringify(preferences))) {
     write(MIGRATION_KEY, '1');
+  }
+  const vertical = sharedFlag('vertical');
+  if (vertical !== undefined) {
+    preferences.writingDirection = vertical ? 'vertical' : 'horizontal';
   }
   return preferences;
 }
@@ -158,6 +170,123 @@ export function loadDraft(productId: string): string | null {
 
 export function saveDraft(productId: string, source: string): boolean {
   return write(`${DRAFT_PREFIX}${productId}`, source);
+}
+
+export interface Documents {
+  readonly active: number;
+  readonly texts: readonly string[];
+}
+
+interface Snapshot extends Documents {
+  readonly savedAt: number;
+}
+
+function snapshot(value: unknown): Snapshot | null {
+  if (!value || typeof value !== 'object') return null;
+  const { active, texts, savedAt } = value as Snapshot;
+  return Array.isArray(texts) &&
+    texts.every((text) => typeof text === 'string') &&
+    Number.isInteger(active) &&
+    active >= 0 &&
+    active < texts.length &&
+    Number.isFinite(savedAt)
+    ? { active, texts, savedAt }
+    : null;
+}
+
+const DOCUMENTS_PREFIX = 'aozora-playground:documents:';
+
+function transact(product: string, data?: Snapshot): Promise<Snapshot | null> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('aozora-playground', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('documents');
+    open.onerror = () => reject(open.error);
+    let blocked = false;
+    open.onblocked = () => {
+      blocked = true;
+      reject(new Error('Database blocked'));
+    };
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        if (blocked) return;
+        const tx = db.transaction('documents', data ? 'readwrite' : 'readonly');
+        const store = tx.objectStore('documents');
+        const request = data ? store.put(data, product) : store.get(product);
+        tx.oncomplete = () => resolve(data ?? snapshot(request.result));
+        tx.onabort = () => reject(tx.error);
+      } catch (error) {
+        reject(error);
+      } finally {
+        db.close();
+      }
+    };
+  });
+}
+
+export async function loadDocuments(
+  product: string,
+): Promise<Documents | null> {
+  const stored = await transact(product).catch(() => null);
+  try {
+    const local = snapshot(JSON.parse(read(DOCUMENTS_PREFIX + product) ?? ''));
+    if (local && (!stored || local.savedAt > stored.savedAt)) return local;
+  } catch {}
+  return stored;
+}
+
+export function backupDocuments(
+  product: string,
+  documents: Documents,
+): boolean {
+  const data = JSON.stringify({ ...documents, savedAt: Date.now() });
+  return write(DOCUMENTS_PREFIX + product, data);
+}
+
+export async function saveDocuments(
+  product: string,
+  documents: Documents,
+): Promise<boolean> {
+  try {
+    await transact(product, { ...documents, savedAt: Date.now() });
+    return true;
+  } catch {
+    return backupDocuments(product, documents);
+  }
+}
+
+export function openDocument(current: Documents, text: string): Documents {
+  const found = text ? current.texts.indexOf(text) : -1;
+  if (found >= 0) return { ...current, active: found };
+  return { active: current.texts.length, texts: [...current.texts, text] };
+}
+
+export function initialDocuments(
+  saved: Documents | null,
+  shared: string | null,
+  sample: string,
+): Documents {
+  if (!saved) return { active: 0, texts: [shared ?? sample] };
+  if (shared === null || saved.texts[saved.active] === shared) return saved;
+  return openDocument(saved, shared);
+}
+
+export function editDocument(current: Documents, text: string): Documents {
+  const texts = [...current.texts];
+  texts[current.active] = text;
+  return { ...current, texts };
+}
+
+export function restoreDocuments(
+  saved: Documents,
+  initial: Documents,
+  current: Documents,
+): Documents {
+  if (current === initial) return saved;
+  return {
+    active: saved.texts.length + current.active,
+    texts: [...saved.texts, ...current.texts],
+  };
 }
 
 export function loadSettingValues(
@@ -181,11 +310,24 @@ export function loadSettingValues(
   }
   const values: Record<string, boolean> = {};
   for (const setting of settings) {
-    const storedValue = stored[setting.id];
+    const shared = setting.shareKey && sharedFlag(setting.shareKey);
+    const storedValue = shared ?? stored[setting.id];
     values[setting.id] =
       typeof storedValue === 'boolean' ? storedValue : setting.defaultValue;
   }
   return values;
+}
+
+export function sharedEditorFlags(
+  direction: WritingDirection,
+  settings: readonly PlaygroundSetting[],
+  values: Readonly<Record<string, boolean>>,
+): Record<string, boolean> {
+  const flags: Record<string, boolean> = { vertical: direction === 'vertical' };
+  for (const { id, shareKey, defaultValue } of settings) {
+    if (shareKey) flags[shareKey] = values[id] ?? defaultValue;
+  }
+  return flags;
 }
 
 export function saveSettingValues(
