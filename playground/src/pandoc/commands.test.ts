@@ -30,3 +30,12 @@ it('links the Pandoc guide to the verified release', () => {
     expect(guide?.body[locale]).toContain('pandoc.wasm');
   }
 });
+
+it('offers both the source download and the local Pandoc module', () => {
+  const ids = aozoraPlaygroundAdapter.commands.map(({ id }) => id);
+  expect(ids).toContain('aozora.export.txt');
+  expect(ids).toContain('aozora.pandoc.choose');
+  expect(ids.includes('aozora.export.pdf')).toBe(
+    typeof globalThis.print === 'function',
+  );
+});

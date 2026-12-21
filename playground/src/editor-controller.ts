@@ -21,7 +21,62 @@ import {
 } from './editor';
 import { aozoraInlayHints } from './editor/inlayHints';
 import { halfToFullWidthFilter } from './editor/onType';
+import { epub } from './epub';
 import { runPandoc } from './pandoc/commands';
+import { exportPage, toLatex } from './printable';
+
+export function publication(
+  format: 'txt' | 'tex' | 'epub',
+  doc: Document,
+  content: string,
+) {
+  if (format === 'txt')
+    return new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const page = exportPage(doc, content);
+  if (format === 'epub')
+    return epub(page, new doc.defaultView!.XMLSerializer());
+  return new Blob([toLatex(page)], { type: 'application/x-tex' });
+}
+
+export function exportDocument(
+  format: string,
+  doc: Document,
+  source: string,
+  html?: string,
+) {
+  if (format !== 'txt' && html === undefined) return false;
+  if (format === 'pdf') {
+    if (!doc.defaultView?.print) return false;
+    const frame = doc.createElement('iframe');
+    frame.hidden = true;
+    doc.body.append(frame);
+    const paper = frame.contentDocument;
+    const printer = frame.contentWindow;
+    if (!paper || !printer?.print) {
+      frame.remove();
+      return false;
+    }
+    paper.documentElement.lang = 'ja';
+    paper.title = 'Aozora';
+    paper.body.replaceChildren(exportPage(doc, html!));
+    printer.addEventListener('afterprint', () => frame.remove(), {
+      once: true,
+    });
+    printer.print();
+    return true;
+  }
+  if (format !== 'txt' && format !== 'epub' && format !== 'tex') return false;
+  const file = publication(format, doc, format === 'txt' ? source : html!);
+  const link = doc.createElement('a');
+  link.download = `aozora.${format}`;
+  link.href = URL.createObjectURL(file);
+  try {
+    link.click();
+  } finally {
+    doc.defaultView!.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  return true;
+}
 
 export interface EngineAwareEditorController extends EditorController {
   enableEngineFeatures(): void;
@@ -146,6 +201,17 @@ export function createEditor(
           parent.ownerDocument,
           commandId.slice('aozora.pandoc.'.length),
           view.state.field(parserStateField, false)?.doc?.toHtml(),
+        );
+      }
+      if (commandId.startsWith('aozora.export.')) {
+        const format = commandId.slice('aozora.export.'.length);
+        return exportDocument(
+          format,
+          parent.ownerDocument,
+          view.state.doc.toString(),
+          format === 'txt'
+            ? undefined
+            : view.state.field(parserStateField, false)?.doc?.toHtml(),
         );
       }
       return getWrapCommand(commandId)?.(view) ?? false;
