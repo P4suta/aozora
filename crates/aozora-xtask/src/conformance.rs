@@ -432,6 +432,7 @@ fn run_vectors_tree_sitter(update: bool) -> Result<(), String> {
         let vector: Vector = serde_json::from_str(&raw)
             .map_err(|err| format!("parse {}: {err}", vector_path.display()))?;
         let level = Level::parse(&vector.meta.level)?;
+        vector.expected.validate(level)?;
         let (sexp, has_error) =
             tree_sitter_parse(&vector.source).map_err(|err| format!("{}: {err}", vector.name))?;
 
@@ -576,13 +577,14 @@ impl VectorExpected {
         if level == Level::Must {
             let missing = projections
                 .into_iter()
+                .chain([("html", self.html.is_some())])
                 .filter_map(|(name, present)| (!present).then_some(name))
                 .collect::<Vec<_>>()
                 .join(", ");
             if !missing.is_empty() {
                 return Err(format!("missing required projections: {missing}"));
             }
-        } else if self.html.is_none() && !projections.iter().any(|&(_, present)| present) {
+        } else if !projections.iter().any(|&(_, present)| present) {
             return Err("no projections to compare".to_owned());
         }
         Ok(())
@@ -1087,9 +1089,9 @@ mod tests {
         }
 
         let required = serde_json::json!({
-            "serialize": "x", "nodes": [], "pairs": [], "diagnostics": []
+            "serialize": "x", "nodes": [], "pairs": [], "diagnostics": [], "html": "<p>x</p>\n"
         });
-        for key in ["serialize", "nodes", "pairs", "diagnostics"] {
+        for key in ["serialize", "nodes", "pairs", "diagnostics", "html"] {
             let mut incomplete = required.clone();
             incomplete.as_object_mut().expect("map").remove(key);
             v.expected = serde_json::from_value(incomplete).expect("partial projections");
@@ -1139,7 +1141,9 @@ mod tests {
     fn compare_vector_html_drift_is_reported() {
         let mut exp = empty_expected();
         exp.html = Some("<not-the-real-html/>".to_owned());
-        let v = vector("plain text", exp);
+        let mut v = vector("plain text", exp);
+        assert!(compare_vector(&v).is_err_and(|error| error.contains("projections")));
+        v.expected.serialize = Some(v.source.clone());
         let mismatches = compare_vector(&v).expect("compare runs");
         assert_eq!(mismatches, ["repository: html"]);
     }
