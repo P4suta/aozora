@@ -1157,11 +1157,53 @@ fn fold_inline_emphasis(
 }
 
 #[cfg(test)]
+fn node_lines(source: &str) -> String {
+    use std::fmt::Write;
+
+    let snapshot = crate::parse(source).expect("parse input").snapshot();
+    let mut lines = String::new();
+    for node in snapshot.nodes() {
+        let span = node.span();
+        writeln!(
+            lines,
+            "{} {}..{} {:?}",
+            node.kind().as_json_tag(),
+            span.start,
+            span.end,
+            span.slice(source)
+        )
+        .expect("write node");
+    }
+    lines
+}
+
+#[cfg(test)]
+fn snapshot_diff(old: &str, new: &str) -> String {
+    similar::TextDiff::from_lines(node_lines(old), node_lines(new))
+        .unified_diff()
+        .header("before", "after")
+        .to_string()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::spec::{NormalizedOffset, PairKind, Sentinel};
     use crate::syntax::ast::{NodeRef, SourceNode};
     use crate::syntax::{BoutenKind, BoutenPosition};
+
+    #[test]
+    fn snapshot_diff_marks_reading_changes_at_equal_byte_offsets() {
+        let old = "雨《あめ》";
+        let new = "雨《あま》";
+        let diff = snapshot_diff(old, new);
+        let changes: Vec<_> = diff.lines().filter(|line| line.contains("ruby")).collect();
+        assert_eq!(
+            changes,
+            ["-ruby 0..15 \"雨《あめ》\"", "+ruby 0..15 \"雨《あま》\""]
+        );
+        assert_eq!(snapshot_diff(new, new), "");
+    }
 
     fn empty_region_build() -> BuildOutput {
         BuildOutput {
