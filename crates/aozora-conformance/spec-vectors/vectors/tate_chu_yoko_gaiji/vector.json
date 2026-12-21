@@ -1,0 +1,23 @@
+{
+  "name": "tate_chu_yoko_gaiji",
+  "meta": {
+    "feature": "tate_chu_yoko",
+    "level": "must",
+    "spec_section": "6.3",
+    "note": "[provenance:hand-derived §6.3 + AOZORA-ANNOTATION 2026-12-21] The official example combines the whole parenthesized numeral, including the resolved JIS glyph. The gaiji description follows ADR-0003."
+  },
+  "source": "［＃縦中横］（※［＃ローマ数字1、1-13-21］）［＃縦中横終わり］\n",
+  "expected": {
+    "html": "<p><span class=\"aozora-combine-upright\">（<span class=\"aozora-gaiji\" data-codepoint=\"U+2160\">Ⅰ</span>）</span></p>\n",
+    "serialize": "［＃縦中横］（※［＃「ローマ数字1」、1-13-21］）［＃縦中横終わり］\n",
+    "nodes": [
+      {"kind": "combineUpright", "span": {"start": 0, "end": 89}}
+    ],
+    "pairs": [
+      {"kind": "bracket", "open": {"start": 0, "end": 3}, "close": {"start": 15, "end": 18}},
+      {"kind": "bracket", "open": {"start": 24, "end": 27}, "close": {"start": 56, "end": 59}},
+      {"kind": "bracket", "open": {"start": 62, "end": 65}, "close": {"start": 86, "end": 89}}
+    ],
+    "diagnostics": []
+  }
+}
