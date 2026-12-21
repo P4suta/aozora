@@ -1,10 +1,18 @@
 import { ToastQueue } from '@react-spectrum/s2/Toast';
+import { exportPage } from '../printable';
 import { pandocCommands, writers } from './catalog';
 import { connect } from './session';
 import { verifyPandoc } from './verified';
 
 let session: ReturnType<typeof connect> | undefined;
 let checking = false;
+
+export function writerInput(doc: Document, html: string) {
+  const page = doc.createElement('div');
+  page.append(exportPage(doc, html));
+  return page.innerHTML;
+}
+
 export function availableWriters() {
   return pandocCommands(Boolean(session && !session.closed()));
 }
@@ -53,7 +61,7 @@ export function runPandoc(doc: Document, name: string, html?: string) {
   const extension = writers.get(name);
   if (!session || !extension || html === undefined) return false;
   session
-    .write(name, html)
+    .write(name, writerInput(doc, html))
     .then((file) => {
       const link = doc.createElement('a');
       link.download = `aozora.${extension}`;

@@ -44,3 +44,13 @@ it('offers both the source download and the local Pandoc module', () => {
     typeof globalThis.print === 'function',
   );
 });
+
+it('replaces external images before invoking Pandoc', async () => {
+  const environment = 'happy-dom';
+  const doc =
+    globalThis.document ?? new (await import(environment)).Window().document;
+  const commands = await import('./commands');
+  const html =
+    '<p class="source">本文<img src="https://example.org/test.png" alt="挿絵"><a href="external">注</a></p>';
+  expect(commands.writerInput?.(doc, html)).toBe('<p>本文挿絵注</p>');
+});
