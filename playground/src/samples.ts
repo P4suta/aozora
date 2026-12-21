@@ -119,3 +119,105 @@ export const SAMPLES: Sample[] = [
 ];
 
 export const DEFAULT_SAMPLE_ID = 'angle-quote';
+
+export const WORK_BYTE_LIMIT = 2 * 1024 * 1024;
+export const WORK_URL =
+  'https://www.aozora.gr.jp/cards/000363/files/56656_ruby_74439.zip';
+const ZIP_CHUNK = 2048;
+
+async function readAsset(response: Response): Promise<Uint8Array> {
+  if (!response.ok || !response.body) throw new Error('Missing work');
+  const reader = response.body.getReader();
+  const bytes = new Uint8Array(WORK_BYTE_LIMIT);
+  let offset = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return bytes.subarray(0, offset);
+    if (offset + value.length > bytes.length) {
+      await reader.cancel();
+      throw new Error('Archive too large');
+    }
+    bytes.set(value, offset);
+    offset += value.length;
+  }
+}
+
+export async function readWork(
+  input: string | File,
+  chapter = false,
+  get: (asset: URL, options: RequestInit) => Promise<Response> = fetch,
+): Promise<string> {
+  if (typeof input !== 'string') {
+    if (input.size > WORK_BYTE_LIMIT) throw new Error('Archive too large');
+    return decodeWork(new Uint8Array(await input.arrayBuffer()));
+  }
+  if (input !== WORK_URL) throw new Error('Unknown work');
+  const asset = new URL(
+    '../../spec/aozora/fixtures/56656/input.zip',
+    import.meta.url,
+  );
+  const response = await get(asset, {
+    credentials: 'omit',
+    mode: 'same-origin',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+  });
+  const text = await decodeWork(await readAsset(response));
+  if (!chapter) return text;
+  const end = text.indexOf('［＃７字下げ］二［＃「二」は中見出し］');
+  if (end < 0) throw new Error('Missing chapter');
+  return text.slice(0, end);
+}
+
+export async function decodeWork(bytes: Uint8Array): Promise<string> {
+  if (bytes.length > WORK_BYTE_LIMIT) throw new Error('Archive too large');
+  const { Unzip, UnzipInflate, unzipSync } = await import('fflate');
+  const directory = new Map<string, number>();
+  unzipSync(bytes, {
+    filter({ name, originalSize }) {
+      if (directory.size >= 64 || directory.has(name)) {
+        throw new Error('Too many entries or duplicate names');
+      }
+      directory.set(name, originalSize);
+      return false;
+    },
+  });
+  const decoder = new TextDecoder('shift_jis', { fatal: true });
+  const pieces: string[] = [];
+  let size = 0;
+  let found = false;
+  let complete = false;
+  const archive = new Unzip((file) => {
+    const expectedSize = directory.get(file.name);
+    if (expectedSize === undefined) throw new Error('Unknown entry');
+    directory.delete(file.name);
+    if (!/\.txt$/iu.test(file.name)) return;
+    if (found) throw new Error('Multiple text files');
+    found = true;
+    if (
+      expectedSize > WORK_BYTE_LIMIT ||
+      (file.originalSize ?? 0) > WORK_BYTE_LIMIT
+    ) {
+      throw new Error('Text too large');
+    }
+    file.ondata = (error, chunk, final) => {
+      if (error) throw error;
+      size += chunk.length;
+      if (size > expectedSize || (final && size !== expectedSize)) {
+        throw new Error('Unexpected text size');
+      }
+      pieces.push(decoder.decode(chunk, { stream: !final }));
+      complete = final;
+    };
+    file.start();
+  });
+  archive.register(UnzipInflate);
+  for (let offset = 0; offset < bytes.length; offset += ZIP_CHUNK) {
+    const end = offset + ZIP_CHUNK;
+    archive.push(bytes.subarray(offset, end), end >= bytes.length);
+  }
+  if (directory.size || !complete || !size) {
+    throw new Error('Missing or incomplete text');
+  }
+  return pieces.join('');
+}
