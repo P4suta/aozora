@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { message, messageKeys } from './catalog';
+import { formatMessage, message, messageKeys } from './catalog';
 import type { Locale } from './types';
 
 const locales = ['ja', 'en'] as const satisfies readonly Locale[];
@@ -12,12 +12,22 @@ function placeholders(value: string): string[] {
     .sort();
 }
 
+it('labels each document tab in both languages', () => {
+  expect(message('en', 'newDocument')).toBe('New document');
+  expect(message('ja', 'newDocument')).toBe('新規文書');
+  expect(formatMessage('ja', 'document', { number: 2 })).toBe('文書 2');
+  expect(formatMessage('en', 'document', { number: 2 })).toBe('Document 2');
+});
+
 describe('message catalog', () => {
-  it.each(locales)('contains a non-empty %s translation for every message', (locale) => {
-    for (const key of messageKeys) {
-      expect(message(locale, key).trim(), key).not.toBe('');
-    }
-  });
+  it.each(locales)(
+    'contains a non-empty %s translation for every message',
+    (locale) => {
+      for (const key of messageKeys) {
+        expect(message(locale, key).trim(), key).not.toBe('');
+      }
+    },
+  );
 
   it('keeps interpolation placeholders aligned across locales', () => {
     for (const key of messageKeys) {

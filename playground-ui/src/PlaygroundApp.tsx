@@ -57,12 +57,20 @@ import {
 import { formatMessage, message } from './catalog';
 import { copyShareUrl, readSharedSource, ShareUrlTooLongError } from './share';
 import {
+  backupDocuments,
+  editDocument,
+  initialDocuments,
+  loadDocuments,
   loadDraft,
   loadPreferences,
   loadSettingValues,
+  openDocument,
+  restoreDocuments,
+  saveDocuments,
   saveDraft,
   savePreferences,
   saveSettingValues,
+  sharedEditorFlags,
   type UserPreferences,
 } from './storage';
 import type {
@@ -240,6 +248,7 @@ const scrollAreaStyle = style({
   display: 'flex',
   flexDirection: 'column',
   flexGrow: 1,
+  margin: 0,
   minHeight: 0,
   overflow: 'auto',
   padding: 12,
@@ -424,21 +433,17 @@ function useEffectiveColorScheme(
   return preference === 'auto' ? (systemDark ? 'dark' : 'light') : preference;
 }
 
-function initialSource(adapter: PlaygroundAdapter): {
-  readonly source: string;
-  readonly invalidUrl: boolean;
-} {
-  const shared = readSharedSource(new URL(globalThis.location.href));
-  if (shared.status === 'ok') {
-    return { source: shared.source, invalidUrl: false };
-  }
+function initialSource(adapter: PlaygroundAdapter) {
+  const link = readSharedSource(new URL(globalThis.location.href));
+  const shared = link.status === 'ok' ? link.source : null;
   const draft = loadDraft(adapter.product.id);
-  if (draft !== null) {
-    return { source: draft, invalidUrl: shared.status === 'invalid' };
-  }
+  const saved = draft === null ? null : { active: 0, texts: [draft] };
+  const sample = adapter.samples[0]?.source ?? '';
   return {
-    source: adapter.samples[0]?.source ?? '',
-    invalidUrl: shared.status === 'invalid',
+    initial: initialDocuments(saved, shared, sample),
+    shared,
+    sample,
+    invalidUrl: link.status === 'invalid',
   };
 }
 
@@ -500,6 +505,8 @@ function usePersistentEditor({
 
   useEffect(() => {
     if (!enabled) return;
+    const initialValue =
+      revision === 0 ? initialValueRef.current : latestValueRef.current;
     let disposed = false;
     let secondFrame = 0;
     let timer = 0;
@@ -517,9 +524,7 @@ function usePersistentEditor({
     };
     const mountEditor = () => {
       void Promise.resolve()
-        .then(() =>
-          adapter.createEditor(host, initialValueRef.current, onChange),
-        )
+        .then(() => adapter.createEditor(host, initialValue, onChange))
         .then((controller) => {
           ownedController = controller;
           if (disposed) {
@@ -599,10 +604,12 @@ function EditorMount({
 function PreviewMount({
   adapter,
   direction,
+  editor,
   html,
 }: {
   readonly adapter: PlaygroundAdapter;
   readonly direction: WritingDirection;
+  readonly editor: EditorController | null;
   readonly html: string;
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -626,6 +633,11 @@ function PreviewMount({
     controllerRef.current?.update(html, direction);
   }, [direction, html]);
 
+  useEffect(() => {
+    const preview = mountRef.current;
+    if (preview) return editor?.syncScroll?.(preview, direction);
+  }, [direction, editor]);
+
   return (
     <div
       className="playground-preview-host"
@@ -648,13 +660,13 @@ function OutlineList({
     return <div className={emptyStyle}>{message(locale, 'outlineEmpty')}</div>;
   }
   return (
-    <div className={scrollAreaStyle} role="list">
+    <ul className={scrollAreaStyle}>
       {entries.map((entry) => (
-        <div
+        // biome-ignore lint/a11y/useAriaPropsSupportedByRole: WAI-ARIA 1.2 supports listitem at https://www.w3.org/TR/wai-aria-1.2/#aria-level
+        <li
           aria-level={Math.max(1, entry.level)}
           className={outlineItemStyle}
           key={`${entry.level}:${entry.text}:${entry.range?.start ?? 'none'}:${entry.range?.end ?? 'none'}`}
-          role="listitem"
         >
           <ActionButton
             aria-label={formatMessage(locale, 'outlineEntryLabel', {
@@ -670,9 +682,9 @@ function OutlineList({
           >
             {`${'　'.repeat(Math.max(0, entry.level - 1))}${entry.text}`}
           </ActionButton>
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -1045,6 +1057,7 @@ function PreviewPane({
   analysisError,
   diagnosticsExpanded,
   direction,
+  editor,
   locale,
   onDiagnosticsExpandedChange,
   onDirectionChange,
@@ -1056,6 +1069,7 @@ function PreviewPane({
   readonly analysisError: boolean;
   readonly diagnosticsExpanded: boolean;
   readonly direction: WritingDirection;
+  readonly editor: EditorController | null;
   readonly locale: Locale;
   readonly onDiagnosticsExpandedChange: (expanded: boolean) => void;
   readonly onDirectionChange: (direction: WritingDirection) => void;
@@ -1081,6 +1095,7 @@ function PreviewPane({
         <PreviewMount
           adapter={adapter}
           direction={direction}
+          editor={editor}
           html={analysis.html}
         />
       </div>
@@ -1149,7 +1164,9 @@ function LayoutControl({
 
 export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   const boot = useMemo(() => initialSource(adapter), [adapter]);
-  const [source, setSource] = useState(boot.source);
+  const [documents, setDocuments] = useState(boot.initial);
+  const [loaded, setLoaded] = useState(false);
+  const source = documents.texts[documents.active] ?? '';
   const [preferences, setPreferences] = useState(loadPreferences);
   const [settingValues, setSettingValues] = useState(() =>
     loadSettingValues(adapter.product.id, adapter.settings),
@@ -1191,7 +1208,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
 
   const onEditorChange = useCallback((value: string) => {
     setSelectedSample(null);
-    setSource(value);
+    setDocuments((current) => editDocument(current, value));
   }, []);
 
   const onEditorError = useCallback(() => {
@@ -1288,16 +1305,44 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   }, [preferences, reportStorageResult]);
 
   useEffect(() => {
+    let disposed = false;
+    void loadDocuments(adapter.product.id).then((saved) => {
+      if (disposed) return;
+      if (saved) {
+        const restored = initialDocuments(saved, boot.shared, boot.sample);
+        setDocuments((current) =>
+          restoreDocuments(restored, boot.initial, current),
+        );
+      }
+      setLoaded(true);
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [adapter.product.id, boot]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const product = adapter.product.id;
+    let saved = false;
     const persist = () => {
-      reportStorageResult(saveDraft(adapter.product.id, source));
+      void saveDocuments(product, documents).then((ok) => {
+        saved = ok;
+        reportStorageResult(ok);
+      });
+    };
+    const flush = () => {
+      if (saved) return;
+      if (documents.texts.length === 1) saveDraft(product, source);
+      if (!backupDocuments(product, documents)) persist();
     };
     const pending = globalThis.setTimeout(persist, 300);
-    globalThis.addEventListener('pagehide', persist);
+    globalThis.addEventListener('pagehide', flush);
     return () => {
       globalThis.clearTimeout(pending);
-      globalThis.removeEventListener('pagehide', persist);
+      globalThis.removeEventListener('pagehide', flush);
     };
-  }, [adapter.product.id, reportStorageResult, source]);
+  }, [adapter.product.id, documents, loaded, reportStorageResult, source]);
 
   const initialize = useCallback(() => {
     const revision = ++initializationRevisionRef.current;
@@ -1363,7 +1408,9 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
     const abort = new AbortController();
     const pending = globalThis.setTimeout(() => {
       Promise.resolve()
-        .then(() => adapter.analyze(source, { revision, signal: abort.signal }))
+        .then(() =>
+          adapter.analyze(source, { locale, revision, signal: abort.signal }),
+        )
         .then((result) => {
           if (abort.signal.aborted || revision !== revisionRef.current) return;
           setAnalysis(result);
@@ -1497,16 +1544,23 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   const loadSample = useCallback(
     (id: string) => {
       const sample = adapter.samples.find((candidate) => candidate.id === id);
-      if (!sample) return;
-      setSelectedSample(id);
-      setSource(sample.source);
-      ToastQueue.positive(message(locale, 'sampleLoaded'));
+      if (!sample && id !== 'new-document') return;
+      setSelectedSample(sample?.id ?? null);
+      setDocuments((current) => openDocument(current, sample?.source ?? ''));
+      setEditorMountRevision((revision) => revision + 1);
+      setMobilePane('editor');
+      if (sample) ToastQueue.positive(message(locale, 'sampleLoaded'));
     },
     [adapter.samples, locale],
   );
 
   const share = useCallback(() => {
-    copyShareUrl(source).then(
+    const flags = sharedEditorFlags(
+      preferences.writingDirection,
+      adapter.settings,
+      settingValues,
+    );
+    copyShareUrl(source, flags).then(
       () => ToastQueue.positive(message(locale, 'shareCopied')),
       (error: unknown) =>
         ToastQueue.negative(
@@ -1518,7 +1572,13 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           ),
         ),
     );
-  }, [locale, source]);
+  }, [
+    adapter.settings,
+    locale,
+    preferences.writingDirection,
+    settingValues,
+    source,
+  ]);
 
   const menuAction = useCallback(
     (key: React.Key) => {
@@ -1558,6 +1618,10 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
       onAction={menuAction}
       size="M"
     >
+      <MenuItem id="sample:new-document">
+        <TextIcon />
+        <MenuText>{message(locale, 'newDocument')}</MenuText>
+      </MenuItem>
       {adapter.samples.map((sample) => (
         <MenuItem id={`sample:${sample.id}`} key={sample.id}>
           <TextIcon />
@@ -1637,6 +1701,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
         analysisError={analysisError}
         diagnosticsExpanded={diagnosticsExpanded}
         direction={preferences.writingDirection}
+        editor={editorController}
         locale={locale}
         onDiagnosticsExpandedChange={setDiagnosticsExpanded}
         onDirectionChange={(direction) =>
@@ -1810,6 +1875,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
     );
   }
 
+  const tabs = documents.texts.map((_, id) => ({ id }));
   return (
     <Provider
       background="base"
@@ -1838,6 +1904,9 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
                 selectedKey={selectedSample}
                 styles={style({ width: 240 })}
               >
+                <PickerItem id="new-document">
+                  {message(locale, 'newDocument')}
+                </PickerItem>
                 {adapter.samples.map((sample) => (
                   <PickerItem id={sample.id} key={sample.id}>
                     {localized(sample.title, locale)}
@@ -1904,7 +1973,35 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           )}
         </div>
       </header>
-      <main className={workspaceStyle}>{workspace}</main>
+      <main className={workspaceStyle}>
+        {tabs.length === 1 ? (
+          workspace
+        ) : (
+          <Tabs
+            aria-label={message(locale, 'documents')}
+            onSelectionChange={(key) => {
+              setSelectedSample(null);
+              setDocuments((current) => ({ ...current, active: Number(key) }));
+              setEditorMountRevision((revision) => revision + 1);
+            }}
+            selectedKey={documents.active}
+            styles={mobileTabsStyle}
+          >
+            <TabList>
+              {tabs.map(({ id }) => (
+                <Tab id={id} key={id}>
+                  {formatMessage(locale, 'document', { number: id + 1 })}
+                </Tab>
+              ))}
+            </TabList>
+            {tabs.map(({ id }) => (
+              <TabPanel id={id} key={id} styles={mobilePanelStyle}>
+                <div className={mobilePanelContentStyle}>{workspace}</div>
+              </TabPanel>
+            ))}
+          </Tabs>
+        )}
+      </main>
       <ActiveDialog
         adapter={adapter}
         analysis={analysis}

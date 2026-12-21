@@ -35,11 +35,11 @@
   }
 
   .playground-preview-host[data-writing-direction='vertical'] {
-    display: flex;
-    justify-content: flex-end;
+    width: 100%;
+    writing-mode: vertical-rl;
   }
 
-  .playground-preview-host .aozora-notation {
+  .playground-preview-host[data-writing-direction='horizontal'] .aozora-notation {
     max-width: 100%;
   }
 }
