@@ -18,6 +18,7 @@ use crate::syntax::ast::{
     AngleQuote, Content, ContentRange, Directive, ForwardFormat, ForwardPayload, Gaiji,
     GaijiCanonicalOwned, Heading, HeadingHint, Illustration, Kaeriten, LexOutput, MarginNote, Node,
     NodeRef, NodeStore, Ruby, Segment, content_ruby_base_class, gaiji_ruby_base_class,
+    node_is_content_segment,
 };
 use crate::syntax::degraded::degraded_directive;
 use crate::syntax::format::ForwardOrigin;
@@ -177,7 +178,7 @@ impl<W: Write> WalkSink for SerializeSink<'_, W> {
                         predecessor: self.predecessor,
                     },
                 )?;
-                self.predecessor = RubyPredecessor::after_node(n, self.store);
+                self.predecessor = self.predecessor.after_node(n, self.store);
                 Ok(())
             }
             (SentinelKind::BlockOpen, NodeRef::BlockOpen(open)) => {
@@ -228,7 +229,14 @@ impl RubyPredecessor {
         }
     }
 
-    fn after_node(node: Node, store: &NodeStore) -> Self {
+    fn after_node(self, node: Node, store: &NodeStore) -> Self {
+        if self == Self::Bar
+            && !matches!(node, Node::Ruby(_))
+            && (node_is_content_segment(node)
+                || matches!(node, Node::Gaiji(_) | Node::Directive(_)))
+        {
+            return Self::Bar;
+        }
         match node {
             Node::Gaiji(gaiji) => Self::Gaiji(gaiji_ruby_base_class(gaiji, store)),
             Node::Format(format) if matches!(format.origin, ForwardOrigin::Detached) => {
@@ -286,7 +294,7 @@ impl RubyPredecessor {
                         .chars()
                         .next_back()
                         .map(Self::from_char),
-                    Segment::Node(node) => Some(Self::after_node(node, store)),
+                    Segment::Node(node) => Some(Self::Boundary.after_node(node, store)),
                 })
                 .next_back(),
         }
@@ -928,6 +936,29 @@ mod tests {
             assert_eq!(after.to_html(), before.to_html(), "{source:?}");
             assert_eq!(saved, expected, "{source:?}");
             assert_eq!(after.to_source(), saved, "{source:?}");
+        }
+    }
+
+    #[test]
+    fn literal_bar_survives_inline_content_until_a_break() {
+        for (prefix, suffix) in [
+            ("｜A≪文≫B", "｜漢《かん》"),
+            ("｜A※［＃「ローマ数字1」、1-13-21］", "｜漢《かん》"),
+            ("｜A［＃レ］B", "｜漢《かん》"),
+            ("｜A［＃未知］B", "｜漢《かん》"),
+            ("｜A［＃改行］B", "漢《かん》"),
+            ("｜A≪文≫\nB", "漢《かん》"),
+            ("A≪文≫B", "漢《かん》"),
+        ] {
+            let source = format!("{prefix}｜漢《かん》");
+            let before = crate::parse(source).expect("valid source").snapshot();
+            let saved = before.to_source();
+            let after = crate::parse(saved.as_str())
+                .expect("valid output")
+                .snapshot();
+            assert_eq!(after.to_html(), before.to_html(), "{prefix:?}");
+            assert_eq!(saved, format!("{prefix}{suffix}"));
+            assert_eq!(after.to_source(), saved, "{prefix:?}");
         }
     }
 
