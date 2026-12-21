@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import LZString from 'lz-string';
@@ -211,6 +212,60 @@ test.describe('desktop authoring workspace', () => {
     await expect(outline.getByRole('button', { name: '第一章' })).toBeVisible();
     await outline.getByRole('button', { name: '第一章' }).click();
     await expect(page.locator('.cm-content')).toBeFocused();
+  });
+
+  test('downloads the current document in local formats', async ({ page }) => {
+    const source = '雪《ゆき》';
+    await replaceEditor(page, source);
+    await expect(page.locator('.playground-preview-host rt')).toHaveText(
+      'ゆき',
+    );
+    for (const [label, extension] of [
+      [/Pandoc/, 'txt'],
+      [/LaTeX/, 'tex'],
+      [/EPUB/, 'epub'],
+    ] as const) {
+      await page.keyboard.press('Control+Shift+P');
+      const download = page.waitForEvent('download');
+      await page.getByRole('button', { name: label }).click();
+      const file = await download;
+      expect(file.suggestedFilename()).toBe(`aozora.${extension}`);
+      const bytes = await readFile(await file.path());
+      if (extension === 'txt') expect(bytes.toString()).toBe(source);
+      if (extension === 'tex')
+        expect(bytes.toString()).toContain('\\ruby{雪}{ゆき}');
+      if (extension === 'epub')
+        expect(bytes.subarray(30, 58).toString()).toBe(
+          'mimetypeapplication/epub+zip',
+        );
+    }
+  });
+
+  test('prints only the current document with ruby', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.print = () => {
+        const reading = document.querySelector('rt')?.textContent ?? '';
+        window.parent.document.body.dataset.printed = reading;
+        window.dispatchEvent(new Event('afterprint'));
+      };
+    });
+    await openPlayground(page);
+    await replaceEditor(page, '雪《ゆき》');
+    await page.keyboard.press('Control+Shift+P');
+    await page.getByRole('button', { name: /PDF/ }).click();
+    await expect(page.locator('body')).toHaveAttribute('data-printed', 'ゆき');
+    await expect(page.locator('iframe')).toHaveCount(0);
+  });
+
+  test('converts selected headings and supports undo', async ({ page }) => {
+    await replaceEditor(page, '前文\n# 春');
+    await page.keyboard.press('Shift+Home');
+    await page.keyboard.press('Control+Shift+P');
+    await page.getByRole('button', { name: /Markdown headings/ }).click();
+    await expect(page.locator('.playground-preview-host h1')).toHaveText('春');
+    await expect(page.locator('.cm-content')).toContainText('前文');
+    await page.keyboard.press('ControlOrMeta+Z');
+    await expect(page.locator('.cm-content')).toContainText('# 春');
   });
 
   test('runs notation commands and updates the real WASM preview', async ({

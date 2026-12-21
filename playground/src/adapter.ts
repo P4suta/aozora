@@ -94,6 +94,23 @@ const guide: PlaygroundGuide = {
       },
     },
     {
+      id: 'exports',
+      title: { ja: '文書の保存', en: 'Save documents' },
+      body: {
+        ja: 'コマンドで LaTeX や EPUB を保存し、PDF は印刷画面で選びます。',
+        en: 'Use commands to save LaTeX or EPUB files, or choose PDF in the print dialog.',
+      },
+    },
+    {
+      id: 'pandoc',
+      title: { ja: 'Pandoc での変換', en: 'Local Pandoc conversion' },
+      body: {
+        ja: '「Pandoc 用に原文を保存」で保存し、端末で aozora と Pandoc を使って変換します。',
+        en: 'Choose Save source for Pandoc and run the command locally with aozora and Pandoc installed.',
+      },
+      example: 'aozora pandoc --to html aozora.txt > book.html',
+    },
+    {
       id: 'official',
       title: { ja: '公式注記一覧', en: 'Official annotation list' },
       body: {
@@ -112,6 +129,24 @@ const commandLabels: Readonly<Record<string, LocalizedText>> = {
   'aozora.wrap.kagikakko': { ja: '鉤括弧で囲む', en: 'Wrap in 「」' },
   'aozora.wrap.kikkou': { ja: '亀甲括弧で囲む', en: 'Wrap in 〔〕' },
   'aozora.wrap.chuki': { ja: '注記で囲む', en: 'Wrap in ［＃］' },
+  'aozora.export.tex': { ja: 'LaTeX で保存', en: 'Save as LaTeX' },
+  'aozora.export.epub': { ja: 'EPUB で保存', en: 'Save as EPUB' },
+  'aozora.export.pdf': {
+    ja: '文書を印刷または PDF で保存',
+    en: 'Print document or save as PDF',
+  },
+  'aozora.export.txt': {
+    ja: 'Pandoc 用に原文を保存',
+    en: 'Save source for Pandoc',
+  },
+  'aozora.import.markdown': {
+    ja: '選択した Markdown の見出しと強調を変換',
+    en: 'Convert selected Markdown headings and emphasis',
+  },
+  'aozora.import.rst': {
+    ja: '選択した reStructuredText（RST）の見出しと強調を変換',
+    en: 'Convert selected reStructuredText (RST) headings and emphasis',
+  },
 };
 
 const commandShortcuts: Readonly<Record<string, string>> = {
@@ -135,11 +170,16 @@ export const aozoraPlaygroundAdapter: PlaygroundAdapter = {
   samples,
   archive: { url: WORK_URL, read: readWork },
   guide,
-  commands: Object.entries(commandLabels).map(([id, label]) => ({
-    id,
-    label,
-    ...(commandShortcuts[id] ? { shortcut: commandShortcuts[id] } : {}),
-  })),
+  commands: Object.entries(commandLabels)
+    .filter(
+      ([id]) =>
+        id !== 'aozora.export.pdf' || typeof globalThis.print === 'function',
+    )
+    .map(([id, label]) => ({
+      id,
+      label,
+      ...(commandShortcuts[id] ? { shortcut: commandShortcuts[id] } : {}),
+    })),
   settings: [
     {
       id: 'halfWidthConversion',

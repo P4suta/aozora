@@ -1160,11 +1160,12 @@ mod tests {
     fn fmt_without_watch_runs_once() {
         let args = FmtCmd::try_parse_from(["fmt"]).expect("fmt args");
         let calls = Cell::new(0);
-        fmt_watched(&args, &resolve_lang(None, None), || {
+        let status = fmt_watched(&args, &resolve_lang(None, None), || {
             calls.set(calls.get() + 1);
             Ok(ExitCode::SUCCESS)
         })
         .expect("fmt dispatch");
+        assert_eq!(status, ExitCode::SUCCESS);
         assert_eq!(calls.get(), 1);
     }
 
