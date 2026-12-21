@@ -10,6 +10,12 @@ SPDX-FileCopyrightText = "2026 aozora contributors"
 SPDX-License-Identifier = "Apache-2.0 OR MIT"
 
 [[annotations]]
+path = "playground/public/pandoc-licenses.txt"
+precedence = "override"
+SPDX-FileCopyrightText = ["2025 Tweag I/O Limited and John MacFarlane", "bjorn3"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
 path = "docs/specs/aozora/*.html"
 precedence = "override"
 SPDX-FileCopyrightText = "Aozora Bunko volunteers"

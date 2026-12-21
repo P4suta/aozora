@@ -23,6 +23,7 @@ import {
 import { aozoraInlayHints } from './editor/inlayHints';
 import { halfToFullWidthFilter } from './editor/onType';
 import { epub } from './epub';
+import { runPandoc } from './pandoc/commands';
 import { exportPage, toLatex } from './printable';
 
 export function publication(
@@ -225,6 +226,13 @@ export function createEditor(
       });
     },
     runCommand(commandId: string) {
+      if (commandId.startsWith('aozora.pandoc.')) {
+        return runPandoc(
+          parent.ownerDocument,
+          commandId.slice('aozora.pandoc.'.length),
+          view.state.field(parserStateField, false)?.doc?.toHtml(),
+        );
+      }
       if (commandId.startsWith('aozora.export.')) {
         const format = commandId.slice('aozora.export.'.length);
         return exportDocument(
