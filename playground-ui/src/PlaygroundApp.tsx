@@ -824,6 +824,9 @@ function GuideContent({
   );
 }
 
+const officialArchive =
+  /^https:\/\/www\.aozora\.gr\.jp\/cards\/[0-9]+\/files\/[A-Za-z0-9_-]+\.zip$/u;
+
 function ArchiveContent({
   archive,
   locale,
@@ -857,6 +860,11 @@ function ArchiveContent({
         onChange={setUrl}
         value={url}
       />
+      {officialArchive.test(url) && (
+        <Link href={url} rel="noopener noreferrer" target="_blank">
+          {message(locale, 'archiveDownload')}
+        </Link>
+      )}
       <Button
         isDisabled={busy || url !== archive.url}
         onPress={() => void open(url)}

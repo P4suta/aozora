@@ -6,6 +6,13 @@ import type { Locale } from './types';
 const locales = ['ja', 'en'] as const satisfies readonly Locale[];
 const placeholderPattern = /\{(\w+)\}/g;
 
+it('announces the new tab before a manual ZIP download', () => {
+  expect(message('en', 'archiveDownload')).toBe(
+    'Download ZIP (opens a new tab)',
+  );
+  expect(message('ja', 'archiveDownload')).toContain('新しいタブ');
+});
+
 it('labels the touch toolbar toggle', () => {
   expect(message('en', 'hideTools')).toBe('Hide tools');
   expect(message('ja', 'hideTools')).toBe('ツールを隠す');

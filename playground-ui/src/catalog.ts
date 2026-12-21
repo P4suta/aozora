@@ -3,10 +3,11 @@ import type { Locale } from './types';
 const ja = {
   about: 'この Playground について',
   importWork: '青空文庫の ZIP を開く',
-  archiveUrl: '『罪と罰』の ZIP URL',
+  archiveUrl: '青空文庫の ZIP URL',
+  archiveDownload: 'ZIP をダウンロード（新しいタブで開く）',
   archiveHelp: 'ZIP と展開後の Shift_JIS テキストの上限は各 2 MiB です。',
   archiveNotice:
-    'ブラウザの通信制限により、同梱の『罪と罰』以外は青空文庫で ZIP をダウンロードして選択してください。',
+    'ブラウザーの通信制限により、同梱の『罪と罰』以外は青空文庫の ZIP URL からダウンロードし、端末のファイルを選択してください。',
   archiveOpen: '新しい文書で開く',
   archiveFile: '端末の ZIP を選ぶ',
   archiveChapter: '作例を開く（『罪と罰』第一篇 第一章）',
@@ -82,11 +83,12 @@ export type MessageKey = keyof typeof ja;
 const en: Record<MessageKey, string> = {
   about: 'About this playground',
   importWork: 'Open Aozora ZIP',
-  archiveUrl: 'Crime and Punishment ZIP URL',
+  archiveUrl: 'Aozora Bunko ZIP URL',
+  archiveDownload: 'Download ZIP (opens a new tab)',
   archiveHelp:
     'The ZIP and its single Shift_JIS text file must each be at most 2 MiB.',
   archiveNotice:
-    'Browser restrictions allow only the bundled copy of Crime and Punishment by URL, so download other works from Aozora Bunko and choose the ZIP.',
+    'Because browser access is limited to the bundled copy of Crime and Punishment, download other works using their Aozora Bunko ZIP URL and select the saved file.',
   archiveOpen: 'Open in a new document',
   archiveFile: 'Choose a ZIP file',
   archiveChapter: 'Open sample (Crime and Punishment, Part I, Chapter 1)',

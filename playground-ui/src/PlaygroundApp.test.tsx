@@ -773,8 +773,27 @@ describe('shared PlaygroundApp', () => {
     const open = await screen.findByRole('button', {
       name: 'Open in a new document',
     });
-    const field = screen.getByLabelText('Crime and Punishment ZIP URL');
-    fireEvent.input(field, { target: { value: 'https://example.test/' } });
+    const field = screen.getByLabelText('Aozora Bunko ZIP URL');
+    const official =
+      'https://www.aozora.gr.jp/cards/000148/files/773_ruby_5968.zip';
+    const download = { name: 'Download ZIP (opens a new tab)' };
+    for (const value of [
+      official.replace('https:', 'http:'),
+      official.replace('.jp/', '.jp.example.org/'),
+      official.replace('.jp/', '.jp@other.test/'),
+      `${official}?draft`,
+      `${official}#fragment`,
+      official.replace('files/', 'files/../'),
+    ]) {
+      fireEvent.input(field, { target: { value } });
+      expect(screen.queryByRole('link', download)).toBeNull();
+      expect(open).toBeDisabled();
+    }
+    fireEvent.input(field, { target: { value: official } });
+    const link = screen.getByRole('link', download);
+    expect(link).toHaveAttribute('href', official);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(open).toBeDisabled();
     expect(read).not.toHaveBeenCalled();
     fireEvent.input(field, { target: { value: url } });
