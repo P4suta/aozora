@@ -63,7 +63,7 @@ jobs:
 
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
           install_args: rust@1.99.1 bun node cargo:wasm-pack npm:binaryen just
 
@@ -123,7 +123,7 @@ jobs:
           # Disable Jekyll's exclusion of paths beginning with underscores.
           touch site/.nojekyll
 
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           path: site
 
