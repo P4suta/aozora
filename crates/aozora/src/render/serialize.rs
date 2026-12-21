@@ -127,13 +127,37 @@ pub(crate) fn requires_verbatim_recovery(out: &LexOutput) -> bool {
                 | Diagnostic::MismatchedContainerClose { .. }
                 | Diagnostic::NestedRuby { .. }
         )
-    }) || out.source_nodes.iter().any(|entry| {
-        matches!(
-            entry.node,
-            NodeRef::Inline(Node::Directive(d)) | NodeRef::BlockLeaf(Node::Directive(d))
-                if matches!(out.store.resolve_str(d.raw), "［＃縦中横］" | "［＃縦中横終わり］")
-        )
-    })
+    }) || has_unclosed_upright(out)
+}
+
+fn has_unclosed_upright(out: &LexOutput) -> bool {
+    let mut pending = None;
+    for entry in &out.source_nodes {
+        let (NodeRef::Inline(node) | NodeRef::BlockLeaf(node)) = entry.node else {
+            continue;
+        };
+        let opens = match node {
+            Node::Directive(d) => match out.store.resolve_str(d.raw) {
+                "［＃縦中横］" => true,
+                "［＃縦中横終わり］" => false,
+                _ => continue,
+            },
+            Node::Format(f)
+                if f.attr == ForwardAttr::CombineUpright
+                    && f.origin == ForwardOrigin::SelfContained =>
+            {
+                false
+            }
+            _ => continue,
+        };
+        if let Some(start) = pending
+            && out.sanitized[start..entry.source_span.start as usize].contains('\n')
+        {
+            return true;
+        }
+        pending = opens.then_some(entry.source_span.end as usize);
+    }
+    pending.is_some()
 }
 
 fn serialize_into_pass<W: Write>(
@@ -971,6 +995,28 @@ mod tests {
         serialize_into_with(&out, &mut streamed, opts)
             .expect("serialize into String is infallible");
         assert_eq!(streamed, expected);
+    }
+
+    #[test]
+    fn generic_upright_markers_do_not_disable_paired_serialization() {
+        let pair = "［＃縦中横］※［＃ローマ数字1、1-13-21］［＃縦中横終わり］";
+        for prefix in [
+            "［＃縦中横］",
+            "［＃縦中横］24［＃縦中横終わり］\n",
+            "［＃縦中横終わり］\n",
+        ] {
+            let source = format!("{prefix}{pair}");
+            let snapshot = crate::parse(source.as_str())
+                .expect("valid source")
+                .snapshot();
+            let saved = snapshot.to_source();
+            assert_eq!(saved, source.replace("ローマ数字1", "「ローマ数字1」"));
+            let reparsed = crate::parse(saved.as_str())
+                .expect("saved input")
+                .snapshot();
+            assert_eq!(reparsed.to_source(), saved);
+            assert_eq!(reparsed.to_html(), snapshot.to_html());
+        }
     }
 
     #[test]
