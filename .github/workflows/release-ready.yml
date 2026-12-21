@@ -16,6 +16,7 @@ permissions:
 
 jobs:
   qualify:
+    name: qualify
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.scope.outputs.run }}
@@ -24,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 2
       - id: detect
         uses: ./.github/actions/detect-release-commit
@@ -49,6 +51,7 @@ jobs:
 
   # Identical release code needs only one expensive verification run (ADR-0052).
   code-proof:
+    name: code-proof
     needs: qualify
     if: needs.qualify.outputs.run == 'true'
     runs-on: ubuntu-latest
@@ -57,6 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - id: decide
         env:
@@ -98,6 +102,7 @@ jobs:
           echo "reuse=$reuse" >> "$GITHUB_OUTPUT"
 
   quality:
+    name: quality
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
     runs-on: ubuntu-latest
@@ -105,27 +110,30 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/load-release-inputs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: ${{ env.AOZORA_SPEC_REPOSITORY }}
           ref: ${{ env.AOZORA_SPEC_SHA }}
           path: .spec
           fetch-depth: 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: ${{ env.AOZORA_CORPUS_REPOSITORY }}
           ref: ${{ env.AOZORA_CORPUS_SHA }}
           path: .corpus
           fetch-depth: 1
       - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev valgrind
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.11
           cache: true
           install_args: >-
-            rust@1.99.1 just lefthook taplo github:crate-ci/typos cargo:cargo-nextest
+            rust@1.100.1 just lefthook taplo github:crate-ci/typos cargo:cargo-nextest
             cargo:cargo-llvm-cov cargo:cargo-deny cargo:cargo-audit
             cargo:cargo-shear cargo:cargo-semver-checks cargo:kani-verifier github:leanprover/lean4 tree-sitter
             npm:quicktype node go
@@ -179,6 +187,7 @@ jobs:
         run: just bench
 
   arm64:
+    name: arm64
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
     runs-on: ubuntu-24.04-arm
@@ -186,17 +195,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just
+          install_args: rust@1.100.1 just
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: release-arm64
       - run: just test-aarch64
 
   mutation:
+    name: mutation (${{ matrix.assignment }})
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
     runs-on: ubuntu-latest
@@ -238,11 +248,13 @@ jobs:
           - "aozora-extism:0/1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just cargo:cargo-mutants cargo:cargo-nextest
+          install_args: rust@1.100.1 just cargo:cargo-mutants cargo:cargo-nextest
       - name: Mutation sweep
         env:
           ASSIGNMENT: ${{ matrix.assignment }}
@@ -271,17 +283,20 @@ jobs:
           if-no-files-found: error
 
   fuzz:
+    name: fuzz
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 rust@nightly-2026-07-15 just cargo:cargo-fuzz
+          install_args: rust@1.100.1 rust@nightly-2026-07-15 just cargo:cargo-fuzz
       - name: Check native fuzz reporting controls
         run: cargo test --locked -p aozora-xtask --bin xtask fuzz::tests::native_engine_contract -- --ignored --exact
       - run: just ci-fuzz
@@ -289,13 +304,16 @@ jobs:
       - name: Reject retained fuzz failures
         run: |
           set -euo pipefail
-          if find crates -path '*/fuzz/*/artifacts/*' -type f \
+          failure=$(find crates -path '*/fuzz/*/artifacts/*' -type f \
               \( -name 'crash-*' -o -name 'oom-*' -o -name 'leak-*' -o -name 'timeout-*' \) \
-              -print -quit | grep -q .; then
+              -print -quit)
+          if [[ -n "$failure" ]]; then
+            printf 'Fuzz failure: %s\n' "$failure" >&2
             exit 1
           fi
 
   sanitizers:
+    name: sanitizers (${{ matrix.mode }})
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
     runs-on: ubuntu-latest
@@ -306,14 +324,19 @@ jobs:
         mode: [asan, tsan]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.11
           cache: true
           install_args: rust@nightly-2026-07-15 just lefthook
-      - run: bash scripts/sanitizers.sh ${{ matrix.mode }}
+      - run: bash scripts/sanitizers.sh "$MODE"
+        env:
+          MODE: ${{ matrix.mode }}
 
   cross-os:
+    name: cross-os (${{ matrix.runner }})
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
     runs-on: ${{ matrix.runner }}
@@ -324,11 +347,13 @@ jobs:
         runner: [macos-latest, windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just lefthook cargo:cargo-nextest
+          install_args: rust@1.100.1 just lefthook cargo:cargo-nextest
       - run: cargo nextest run --workspace --exclude aozora-bench --exclude aozora-extism --all-targets --all-features --no-fail-fast
       - run: cargo nextest run -p aozora-extism --all-targets --no-fail-fast
 
