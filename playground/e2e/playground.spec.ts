@@ -11,6 +11,8 @@ const COMPACT_DESKTOP_VIEWPORT = { width: 900, height: 800 };
 const MOBILE_VIEWPORT = { width: 320, height: 720 };
 const COMPLETION_ACTIVATION_DELAY_MS = 100;
 const PREFERENCES_SAVE_DELAY_MS = 350;
+const FOLD_MODIFIERS =
+  process.platform === 'darwin' ? 'Meta+Alt' : 'Control+Shift';
 const MAX_SCREENSHOT_DIFF_PIXEL_RATIO = 0.01;
 const MOBILE_EDITOR_BOTTOM_TOLERANCE_PX = 4;
 const ANNOTATION_GUIDE_URL = 'https://www.aozora.gr.jp/annotation/';
@@ -86,7 +88,7 @@ test.describe('desktop authoring workspace', () => {
   test('renders the authoring frame and fixed pane scrolling', async ({
     page,
   }) => {
-    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.press('ControlOrMeta+Shift+P');
     await expect(
       page.getByRole('dialog', { name: 'Command palette' }),
     ).toBeVisible();
@@ -98,6 +100,62 @@ test.describe('desktop authoring workspace', () => {
     }));
     expect(dimensions.body).toBeLessThanOrEqual(dimensions.viewport);
     expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+  });
+
+  test('reads ruby locally until an edit', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+        value: class {
+          constructor(readonly text: string) {}
+        },
+      });
+      Object.defineProperty(window, 'speechSynthesis', {
+        value: Object.assign(new EventTarget(), {
+          getVoices: () => [
+            { lang: 'ja-JP', localService: false },
+            { lang: 'ja-JP', localService: true },
+          ],
+          speak: ({ text, voice }: SpeechSynthesisUtterance) => {
+            document.title = voice?.localService ? text : 'remote';
+          },
+          cancel: () => Object.assign(document, { title: 'stopped' }),
+        }),
+      });
+    });
+    await page.reload();
+    await replaceEditor(page, '青空《あおぞら》');
+    const preview = page.locator('main').getByRole('document');
+    await expect(preview.locator('rt')).toHaveText('あおぞら');
+    await expect(preview).toHaveAttribute('lang', 'ja');
+    await expect(preview).toHaveAttribute('tabindex', '0');
+    await page.getByRole('button', { name: 'Read aloud' }).click();
+    await expect(page).toHaveTitle('あおぞら');
+    await expect(page.getByLabel('Stop reading')).toBeVisible();
+    await replaceEditor(page, '変更');
+    await expect(page).toHaveTitle('stopped');
+  });
+
+  test('opens a chapter in web style', async ({ page }) => {
+    await replaceEditor(page, 'local draft');
+    await page.getByRole('button', { name: 'Sample' }).click();
+    await page.getByRole('option', { name: 'Open Aozora ZIP' }).click();
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'bad.zip',
+      mimeType: 'application/zip',
+      buffer: Buffer.from('bad zip'),
+    });
+    await expect(page.getByRole('alert')).toContainText('text file');
+    await page.getByRole('button', { name: /Open sample/ }).click();
+    await expect(page.locator('.cm-content')).toContainText('罪と罰');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: /Preview style/ }).click();
+    await page.getByRole('option', { name: 'Modern web' }).click();
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    await settings.getByRole('button', { name: 'Dismiss' }).click();
+    const output = page.locator('.aozora-notation');
+    await expect(output).toHaveCSS('max-inline-size', '672px');
+    await page.getByRole('tab', { name: 'Document 1' }).click();
+    await expect(page.locator('.cm-content')).toContainText('local draft');
   });
 
   test('follows long text in both writing directions', async ({ page }) => {
@@ -115,6 +173,24 @@ test.describe('desktop authoring workspace', () => {
       p.scrollLeft = 0;
     });
     await expect.poll(() => editor.evaluate((e) => e.scrollTop)).toBe(0);
+  });
+
+  test('keeps undo and redo across successive reloads', async ({ page }) => {
+    const editor = page.locator('.cm-content');
+    const draft = '雨《あめ》の朝';
+    await replaceEditor(page, draft);
+    await expect(editor).toHaveText(draft);
+    await page.reload();
+    await expect(editor).toHaveText(draft);
+    await editor.click();
+    await page.keyboard.press('ControlOrMeta+Z');
+    await expect(editor).not.toHaveText(draft);
+    await page.reload();
+    await expect(editor).toBeVisible();
+    await editor.click();
+    await page.keyboard.press('ControlOrMeta+Shift+Z');
+    await expect(editor).toHaveText(draft);
+    expect(new URL(page.url()).hash).toBe('');
   });
 
   test('restores both documents and shares only the active text', async ({
@@ -217,7 +293,7 @@ test.describe('desktop authoring workspace', () => {
   }) => {
     await replaceEditor(page, '漢字');
     await page.keyboard.press('ControlOrMeta+A');
-    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.press('ControlOrMeta+Shift+P');
     await page.getByRole('button', { name: /Ruby/ }).click();
     await expect(page.locator('.cm-content')).toBeFocused();
     await page.keyboard.insertText('かんじ');
@@ -255,12 +331,12 @@ test.describe('desktop authoring workspace', () => {
     ).toContainText('かんじ');
 
     await replaceEditor(page, sampleText('indent'));
-    await page.keyboard.press('Control+Home');
-    await page.keyboard.press('Control+Shift+BracketLeft');
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.press(`${FOLD_MODIFIERS}+BracketLeft`);
     await expect(page.getByLabel('folded code')).toBeVisible();
     await expect(page.locator('.cm-content')).not.toContainText('花の頃');
 
-    await page.keyboard.press('Control+Shift+BracketRight');
+    await page.keyboard.press(`${FOLD_MODIFIERS}+BracketRight`);
     await expect(page.getByLabel('folded code')).toHaveCount(0);
     await expect(page.locator('.cm-content')).toContainText('花の頃');
   });
@@ -269,10 +345,10 @@ test.describe('desktop authoring workspace', () => {
     page,
   }) => {
     await replaceEditor(page, sampleText('indent'));
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.insertText('\nlocale history marker');
-    await page.keyboard.press('Control+Home');
-    await page.keyboard.press('Control+Shift+BracketLeft');
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.press(`${FOLD_MODIFIERS}+BracketLeft`);
     const originalEditor = await page.locator('.cm-editor').elementHandle();
     expect(originalEditor).not.toBeNull();
     await expect(page.getByLabel('folded code')).toBeVisible();
@@ -623,6 +699,79 @@ test.describe('compact desktop action overflow', () => {
   });
 });
 
+for (const width of [320, 1280]) {
+  for (const lang of ['ja', 'en']) {
+    test(`separates shortcuts from command labels at ${width}px in ${lang}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`./?lang=${lang}`);
+      await expect(page.locator('.cm-editor')).toBeVisible();
+      await page.keyboard.press('Control+Shift+P');
+      const dialog = page.getByRole('dialog');
+      const rows = [
+        ['ルビ', 'Ruby', 'Ctrl/⌘+Alt+R'],
+        ['二重山括弧', 'Double angle brackets', 'Ctrl/⌘+Alt+Shift+R'],
+        ['傍点', 'Emphasis dots', 'Ctrl/⌘+Alt+B'],
+      ] as const;
+      for (const [ja, en, shortcut] of rows) {
+        const button = dialog.getByRole('button', {
+          name: lang === 'ja' ? ja : en,
+          exact: true,
+        });
+        await expect(button).toHaveAccessibleDescription(
+          `${lang === 'ja' ? 'ショートカット' : 'Shortcut'} ${shortcut}`,
+        );
+        const keys = dialog.getByText(shortcut, { exact: true });
+        await keys.scrollIntoViewIfNeeded();
+        const position = await keys.evaluate(
+          (key, command) => {
+            const hint = key.getBoundingClientRect();
+            const label = command.getBoundingClientRect();
+            return {
+              gap: hint.top - label.bottom,
+              x: hint.x,
+              right: hint.right,
+            };
+          },
+          await button.elementHandle(),
+        );
+        expect(position.gap).toBeGreaterThanOrEqual(0);
+        expect(position.x).toBeGreaterThanOrEqual(0);
+        expect(position.right).toBeLessThanOrEqual(width);
+      }
+      const labels = dialog.getByRole('button').locator('span');
+      const clipped = await labels.evaluateAll((parts) =>
+        parts
+          .filter(
+            (part) => part.clientWidth && part.scrollWidth > part.clientWidth,
+          )
+          .map((part) => part.textContent),
+      );
+      expect(clipped).toEqual([]);
+    });
+  }
+}
+
+test.describe('touch controls', () => {
+  test.use({ viewport: MOBILE_VIEWPORT, hasTouch: true });
+
+  test('hides tools and preserves the draft', async ({ page }) => {
+    await openPlayground(page);
+    await replaceEditor(page, '原稿');
+    await page.getByRole('button', { name: 'Hide tools' }).tap();
+    await expect(page.getByRole('button', { name: 'Outline' })).toBeHidden();
+    await page.getByRole('tab', { name: 'Preview' }).tap();
+    const preview = page.locator('main').getByRole('document');
+    await expect(preview).toContainText('原稿');
+    await page.getByRole('button', { name: 'Show tools' }).tap();
+    await expect(page.getByRole('button', { name: 'Outline' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('tab', { name: 'Editor' }).tap();
+    await expect(page.locator('.cm-content')).toContainText('原稿');
+  });
+});
+
 test.describe('mobile authoring workspace', () => {
   test.use({ viewport: MOBILE_VIEWPORT });
 
@@ -677,12 +826,12 @@ test.describe('mobile authoring workspace', () => {
     const editor = page.locator('.cm-content');
     const editorShell = page.locator('.cm-editor');
     await replaceEditor(page, sampleText('indent'));
-    await editor.press('Control+End');
+    await editor.press('ControlOrMeta+End');
     await page.keyboard.insertText('\nmobile history marker');
-    await editor.press('Control+Home');
-    await editor.press('Control+Shift+BracketLeft');
+    await editor.press('ControlOrMeta+Home');
+    await editor.press(`${FOLD_MODIFIERS}+BracketLeft`);
     await expect(page.getByLabel('folded code')).toBeVisible();
-    await editor.press('Control+End');
+    await editor.press('ControlOrMeta+End');
     await editor.press('Shift+Home');
     expect(await page.evaluate(() => getSelection()?.toString())).toBe(
       'mobile history marker',

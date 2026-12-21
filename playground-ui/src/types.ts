@@ -77,8 +77,13 @@ export interface PlaygroundProduct {
 }
 
 export interface EditorController {
+  collaborate?(
+    port: MessagePort,
+    role: 'host' | 'guest',
+    signal: AbortSignal,
+  ): Promise<void>;
   syncScroll?(preview: HTMLElement, direction: WritingDirection): () => void;
-  setValue(value: string): void;
+  setValue(value: string, documentSlot?: number): void;
   focus(): void;
   revealRange(range: TextRange): void;
   runCommand(commandId: string): boolean;
@@ -98,6 +103,10 @@ export interface AnalyzeContext {
 }
 
 export interface PlaygroundAdapter {
+  readonly archive?: {
+    readonly url: string;
+    read(input: File | string, chapter?: boolean): Promise<string>;
+  };
   readonly product: PlaygroundProduct;
   readonly samples: readonly PlaygroundSample[];
   readonly guide: PlaygroundGuide;

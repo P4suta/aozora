@@ -54,6 +54,7 @@ interface FakeHarness {
 
 function fakeHarness(options?: {
   readonly analyze?: PlaygroundAdapter['analyze'];
+  readonly collaborate?: EditorController['collaborate'];
   readonly initialize?: () => Promise<void>;
 }): FakeHarness {
   const destroyEditor = vi.fn();
@@ -91,6 +92,7 @@ function fakeHarness(options?: {
       textarea.addEventListener('input', () => onChange(textarea.value));
       parent.append(textarea);
       return {
+        collaborate: options?.collaborate,
         setValue(value: string) {
           textarea.value = value;
         },
@@ -257,6 +259,38 @@ function controllableMatchMedia(initialWidth: number): {
   };
 }
 
+it('keeps guest edits separate from imports and local drafts', async () => {
+  const previous = location.href;
+  const stored = localStorage.length;
+  const harness = fakeHarness({ collaborate: vi.fn(async () => {}) });
+  const postMessage = vi.fn();
+  const read = vi.fn(async () => '作品');
+  const archive = { url: 'https://example.test/work.zip', read };
+  try {
+    history.replaceState(null, '', '/#coedit-en');
+    vi.stubGlobal('opener', { postMessage, closed: false });
+    render(<PlaygroundApp adapter={{ ...harness.adapter, archive }} />);
+    await screen.findByText('Only the host window saves edits.');
+    expect(screen.queryByText('Open Aozora ZIP')).toBeNull();
+    const editor = screen.getByLabelText('Fake editor');
+    expect(editor).toHaveValue('');
+    fireEvent.input(editor, { target: { value: 'guest text' } });
+    fireEvent.click(screen.getByRole('button', { name: 'End collaboration' }));
+    expect(await screen.findByText('guest text')).toBeVisible();
+    await waitFor(() => expect(harness.destroyEditor).toHaveBeenCalledOnce());
+    expect(localStorage.length).toBe(stored);
+    expect(harness.analyze).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    const [[, origin, [port]]] = postMessage.mock.calls;
+    expect(origin).toBe(location.origin);
+    port.close();
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+    history.replaceState(null, '', previous);
+  }
+});
+
 describe('shared PlaygroundApp', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -277,6 +311,33 @@ describe('shared PlaygroundApp', () => {
     cleanup();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it('keeps the active draft when the browser refuses a new window', async () => {
+    const collaborate = vi.fn();
+    const harness = fakeHarness({ collaborate });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    render(<PlaygroundApp adapter={harness.adapter} />);
+    const editor = await screen.findByLabelText('Fake editor');
+    fireEvent.input(editor, { target: { value: 'draft' } });
+    fireEvent.keyDown(window, {
+      key: 'P',
+      code: 'KeyP',
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Co-edit in a new window' }),
+    );
+    expect(open).toHaveBeenCalledWith(
+      new URL('/#coedit-en', location.href),
+      '_blank',
+    );
+    expect(
+      await screen.findByText('Could not start collaboration.'),
+    ).toBeVisible();
+    expect(editor).toHaveValue('draft');
+    expect(collaborate).not.toHaveBeenCalled();
   });
 
   it('runs through the adapter and executes a command from the keyboard palette', async () => {
@@ -756,6 +817,58 @@ describe('shared PlaygroundApp', () => {
     expect(await screen.findByDisplayValue('unsaved')).toBeVisible();
     await user.click(screen.getByRole('tab', { name: 'Document 2' }));
     expect(await screen.findByDisplayValue('another')).toBeVisible();
+    expect(location.hash).toBe('');
+  });
+
+  it('keeps the draft after a failed import and opens a successful retry separately', async () => {
+    const user = userEvent.setup();
+    const url = 'https://example.test/work.zip';
+    const read = vi
+      .fn(async () => '作品')
+      .mockRejectedValueOnce(new Error('Invalid archive'));
+    const adapter = { ...fakeHarness().adapter, archive: { url, read } };
+    render(<PlaygroundApp adapter={adapter} />);
+    const editor = await screen.findByLabelText('Fake editor');
+    fireEvent.input(editor, { target: { value: 'unsaved' } });
+    selectNativeOption('Open Aozora ZIP');
+    const open = await screen.findByRole('button', {
+      name: 'Open in a new document',
+    });
+    const field = screen.getByLabelText('Aozora Bunko ZIP URL');
+    const official =
+      'https://www.aozora.gr.jp/cards/000148/files/773_ruby_5968.zip';
+    const download = { name: 'Download ZIP (opens a new tab)' };
+    for (const value of [
+      official.replace('https:', 'http:'),
+      official.replace('.jp/', '.jp.example.org/'),
+      official.replace('.jp/', '.jp@other.test/'),
+      `${official}?draft`,
+      `${official}#fragment`,
+      official.replace('files/', 'files/../'),
+    ]) {
+      fireEvent.input(field, { target: { value } });
+      expect(screen.queryByRole('link', download)).toBeNull();
+      expect(open).toBeDisabled();
+    }
+    fireEvent.input(field, { target: { value: official } });
+    const link = screen.getByRole('link', download);
+    expect(link).toHaveAttribute('href', official);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(open).toBeDisabled();
+    expect(read).not.toHaveBeenCalled();
+    fireEvent.input(field, { target: { value: url } });
+    await user.click(open);
+    const dialog = screen.getByRole('dialog', { name: 'Open Aozora ZIP' });
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'text file',
+    );
+    expect(editor).toHaveValue('unsaved');
+    await user.click(open);
+    expect(read).toHaveBeenLastCalledWith(url, false);
+    expect(await screen.findByDisplayValue('作品')).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: 'Document 1' }));
+    expect(await screen.findByDisplayValue('unsaved')).toBeVisible();
     expect(location.hash).toBe('');
   });
 

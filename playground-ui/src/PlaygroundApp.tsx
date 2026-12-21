@@ -19,9 +19,12 @@ import {
   DisclosurePanel,
   DisclosureTitle,
 } from '@react-spectrum/s2/Disclosure';
+import { FileTrigger } from '@react-spectrum/s2/FileTrigger';
 import { InlineAlert } from '@react-spectrum/s2/InlineAlert';
 import AlertDiamond from '@react-spectrum/s2/icons/AlertDiamond';
 import AlertTriangle from '@react-spectrum/s2/icons/AlertTriangle';
+import ChevronDown from '@react-spectrum/s2/icons/ChevronDown';
+import ChevronUp from '@react-spectrum/s2/icons/ChevronUp';
 import Code from '@react-spectrum/s2/icons/Code';
 import HelpCircle from '@react-spectrum/s2/icons/HelpCircle';
 import InfoCircle from '@react-spectrum/s2/icons/InfoCircle';
@@ -42,6 +45,7 @@ import {
 import { Switch } from '@react-spectrum/s2/Switch';
 import { style } from '@react-spectrum/s2/style' with { type: 'macro' };
 import { Tab, TabList, TabPanel, Tabs } from '@react-spectrum/s2/Tabs';
+import { TextField } from '@react-spectrum/s2/TextField';
 import { ToastContainer, ToastQueue } from '@react-spectrum/s2/Toast';
 import { ToggleButton } from '@react-spectrum/s2/ToggleButton';
 import {
@@ -55,6 +59,7 @@ import {
 } from 'react';
 
 import { formatMessage, message } from './catalog';
+import { ReadAloud } from './ReadAloud';
 import { copyShareUrl, readSharedSource, ShareUrlTooLongError } from './share';
 import {
   backupDocuments,
@@ -88,6 +93,7 @@ import type {
   TextRange,
   WritingDirection,
 } from './types';
+import { connectWindows } from './windowSession';
 
 const POST_PAINT_WORK_DELAY_MS = 100;
 
@@ -316,7 +322,7 @@ const settingsRowStyle = style({
   minWidth: 0,
 });
 
-const settingsTextStyle = style({
+const labelStackStyle = style({
   display: 'flex',
   flexDirection: 'column',
   minWidth: 0,
@@ -382,6 +388,7 @@ const EMPTY_ANALYSIS: PlaygroundAnalysis = {
 type InitializationState = 'loading' | 'ready' | 'failed';
 type DialogName =
   | 'about'
+  | 'archive'
   | 'commands'
   | 'diagnostics'
   | 'guide'
@@ -449,6 +456,7 @@ function initialSource(adapter: PlaygroundAdapter) {
 
 function usePersistentEditor({
   adapter,
+  documentSlot,
   enabled,
   onChange,
   onError,
@@ -457,6 +465,7 @@ function usePersistentEditor({
   value,
 }: {
   readonly adapter: PlaygroundAdapter;
+  readonly documentSlot: number;
   readonly enabled: boolean;
   readonly onChange: (value: string) => void;
   readonly onError: () => void;
@@ -477,9 +486,11 @@ function usePersistentEditor({
   const [controller, setController] = useState<EditorController | null>(null);
   const initialValueRef = useRef(value);
   const latestValueRef = useRef(value);
+  const latestSlotRef = useRef(documentSlot);
   const latestSettingValuesRef = useRef(settingValues);
   const restoreFocusRef = useRef(false);
   latestValueRef.current = value;
+  latestSlotRef.current = documentSlot;
   latestSettingValuesRef.current = settingValues;
 
   const attach = useCallback(
@@ -531,7 +542,7 @@ function usePersistentEditor({
             destroyOwnedController();
             return;
           }
-          controller.setValue(latestValueRef.current);
+          controller.setValue(latestValueRef.current, latestSlotRef.current);
           for (const [id, enabled] of Object.entries(
             latestSettingValuesRef.current,
           )) {
@@ -568,8 +579,8 @@ function usePersistentEditor({
   }, [adapter, enabled, host, onChange, onError, revision]);
 
   useEffect(() => {
-    controllerRef.current?.setValue(value);
-  }, [value]);
+    controllerRef.current?.setValue(value, documentSlot);
+  }, [value, documentSlot]);
 
   useEffect(() => {
     const controller = controllerRef.current;
@@ -642,7 +653,11 @@ function PreviewMount({
     <div
       className="playground-preview-host"
       data-writing-direction={direction}
+      lang="ja"
       ref={mountRef}
+      role="document"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrolling document needs keyboard focus under https://www.w3.org/WAI/standards-guidelines/act/rules/0ssw9k/.
+      tabIndex={0}
     />
   );
 }
@@ -814,6 +829,75 @@ function GuideContent({
   );
 }
 
+const officialArchive =
+  /^https:\/\/www\.aozora\.gr\.jp\/cards\/[0-9]+\/files\/[A-Za-z0-9_-]+\.zip$/u;
+
+function ArchiveContent({
+  archive,
+  locale,
+  onImport,
+}: {
+  readonly archive: NonNullable<PlaygroundAdapter['archive']>;
+  readonly locale: Locale;
+  readonly onImport: (text: string) => void;
+}) {
+  const [url, setUrl] = useState(archive.url);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const open = async (input: string | File, chapter = false) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const text = await archive.read(input, chapter);
+      if (host.current) onImport(text);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={dialogStackStyle} ref={host}>
+      <div>{message(locale, 'archiveNotice')}</div>
+      <TextField
+        label={message(locale, 'archiveUrl')}
+        onChange={setUrl}
+        value={url}
+      />
+      {officialArchive.test(url) && (
+        <Link href={url} rel="noopener noreferrer" target="_blank">
+          {message(locale, 'archiveDownload')}
+        </Link>
+      )}
+      <Button
+        isDisabled={busy || url !== archive.url}
+        onPress={() => void open(url)}
+        variant="primary"
+      >
+        {message(locale, 'archiveOpen')}
+      </Button>
+      <Button
+        isDisabled={busy}
+        onPress={() => void open(archive.url, true)}
+        variant="secondary"
+      >
+        {message(locale, 'archiveChapter')}
+      </Button>
+      <div>{message(locale, 'archiveHelp')}</div>
+      <FileTrigger
+        acceptedFileTypes={['.zip', 'application/zip']}
+        onSelect={(files) => files?.[0] && void open(files[0])}
+      >
+        <Button isDisabled={busy} variant="secondary">
+          {message(locale, 'archiveFile')}
+        </Button>
+      </FileTrigger>
+      {failed && <div role="alert">{message(locale, 'archiveError')}</div>}
+    </div>
+  );
+}
+
 function SettingsContent({
   locale,
   preferences,
@@ -846,6 +930,30 @@ function SettingsContent({
         <PickerItem id="dark">{message(locale, 'themeDark')}</PickerItem>
       </Picker>
       <Picker
+        label={message(locale, 'previewStyle')}
+        onSelectionChange={(key) => {
+          setPreference('webPreview', key === 'web');
+          setPreference(
+            'writingDirection',
+            key === 'vertical' ? 'vertical' : 'horizontal',
+          );
+        }}
+        selectedKey={
+          preferences.writingDirection === 'vertical'
+            ? 'vertical'
+            : preferences.webPreview
+              ? 'web'
+              : 'horizontal'
+        }
+      >
+        <PickerItem id="horizontal">
+          {message(locale, 'horizontalBook')}
+        </PickerItem>
+        <PickerItem id="vertical">{message(locale, 'verticalBook')}</PickerItem>
+        <PickerItem id="web">{message(locale, 'webPreview')}</PickerItem>
+      </Picker>
+      <span className={descriptionStyle}>{message(locale, 'speechHelp')}</span>
+      <Picker
         label={message(locale, 'language')}
         onSelectionChange={(key) =>
           setPreference('locale', String(key) as Locale)
@@ -857,7 +965,7 @@ function SettingsContent({
       </Picker>
       {settings.map((setting) => (
         <div className={settingsRowStyle} key={setting.id}>
-          <div className={settingsTextStyle}>
+          <div className={labelStackStyle}>
             <span>{localized(setting.label, locale)}</span>
             <span className={descriptionStyle}>
               {localized(setting.description, locale)}
@@ -901,17 +1009,30 @@ function CommandContent({
         <div className={emptyStyle}>{message(locale, 'commandEmpty')}</div>
       ) : (
         commands.map((command) => (
-          <ActionButton key={command.id} onPress={() => onRun(command.id)}>
-            <Code />
-            <ActionButtonText>
+          <div className={labelStackStyle} key={command.id}>
+            <Button
+              aria-describedby={
+                command.shortcut ? `shortcut-${command.id}` : undefined
+              }
+              onPress={() => onRun(command.id)}
+              styles={style({ width: 'full' })}
+              variant="secondary"
+            >
               {localized(command.label, locale)}
-            </ActionButtonText>
+            </Button>
             {command.shortcut && (
-              <ActionButtonText slot="description">
-                {command.shortcut}
-              </ActionButtonText>
+              <span
+                className={style({
+                  color: 'gray-700',
+                  font: 'body-sm',
+                  textAlign: 'center',
+                })}
+                id={`shortcut-${command.id}`}
+              >
+                {message(locale, 'shortcut')} <kbd>{command.shortcut}</kbd>
+              </span>
             )}
-          </ActionButton>
+          </div>
         ))
       )}
     </div>
@@ -923,6 +1044,7 @@ function ActiveDialog({
   dialog,
   locale,
   onDismiss,
+  onImport,
   onJump,
   onRunCommand,
   preferences,
@@ -936,6 +1058,7 @@ function ActiveDialog({
   readonly dialog: DialogName;
   readonly locale: Locale;
   readonly onDismiss: () => void;
+  readonly onImport: (source: string) => void;
   readonly onJump: (range: TextRange) => void;
   readonly onRunCommand: (id: string) => void;
   readonly preferences: UserPreferences;
@@ -949,6 +1072,16 @@ function ActiveDialog({
   let title = '';
   let content = null;
   switch (dialog) {
+    case 'archive':
+      title = message(locale, 'importWork');
+      content = adapter.archive && (
+        <ArchiveContent
+          archive={adapter.archive}
+          locale={locale}
+          onImport={onImport}
+        />
+      );
+      break;
     case 'guide':
       title = localized(adapter.guide.title, locale);
       content = <GuideContent guide={adapter.guide} locale={locale} />;
@@ -1076,10 +1209,12 @@ function PreviewPane({
   readonly onJump: (range: TextRange) => void;
   readonly showDiagnostics: boolean;
 }) {
+  const host = useRef<HTMLDivElement>(null);
   return (
     <section className={paneStyle} aria-label={message(locale, 'preview')}>
       <div className={paneHeaderStyle}>
         <span className={paneTitleStyle}>{message(locale, 'preview')}</span>
+        <ReadAloud host={host} html={analysis.html} locale={locale} />
         <DirectionControl
           direction={direction}
           locale={locale}
@@ -1091,7 +1226,7 @@ function PreviewPane({
           <Heading>{message(locale, 'analyzeFailed')}</Heading>
         </InlineAlert>
       )}
-      <div className={previewHostStyle}>
+      <div className={previewHostStyle} ref={host}>
         <PreviewMount
           adapter={adapter}
           direction={direction}
@@ -1115,10 +1250,12 @@ function PreviewPane({
 function EditorPane({
   attachEditor,
   detachEditor,
+  endCollaboration,
   locale,
 }: {
   readonly attachEditor: (parent: HTMLDivElement) => void;
   readonly detachEditor: (parent: HTMLDivElement) => void;
+  readonly endCollaboration?: () => void;
   readonly locale: Locale;
 }) {
   return (
@@ -1128,6 +1265,11 @@ function EditorPane({
     >
       <div className={paneHeaderStyle}>
         <span className={paneTitleStyle}>{message(locale, 'editor')}</span>
+        {endCollaboration && (
+          <ActionButton onPress={endCollaboration}>
+            {message(locale, 'endCollaboration')}
+          </ActionButton>
+        )}
       </div>
       <EditorMount attach={attachEditor} detach={detachEditor} />
     </section>
@@ -1162,7 +1304,146 @@ function LayoutControl({
   );
 }
 
+const COLLABORATE = 'playground.collaborate';
+
+function useCollaboration(
+  editor: EditorController | null,
+  locale: Locale,
+  slot: number,
+) {
+  const [session, setSession] = useState<{
+    editor: EditorController;
+    connection: AbortController;
+    slot: number;
+  } | null>(null);
+  const stop = useCallback(() => session?.connection.abort(), [session]);
+  useLayoutEffect(() => {
+    if (!session) return;
+    if (editor !== session.editor || slot !== session.slot) stop();
+    return stop;
+  }, [editor, session, slot, stop]);
+  const start = () => {
+    if (!editor?.collaborate || session) return;
+    const connection = new AbortController();
+    setSession({ editor, connection, slot });
+    connection.signal.addEventListener('abort', () => {
+      setSession(null);
+      const reason = connection.signal.reason;
+      if (reason === 'error' || reason === 'timeout') {
+        ToastQueue.negative(message(locale, 'collaborationFailed'));
+      }
+    });
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.hash = `coedit-${locale}`;
+    try {
+      const peer = window.open(url, '_blank');
+      void connectWindows(editor, 'host', peer, connection).catch(() =>
+        connection.abort('error'),
+      );
+    } catch {
+      connection.abort('error');
+    }
+  };
+  return { start, stop, active: !!session };
+}
+
+function CollaborationGuest({
+  adapter,
+  locale,
+}: PlaygroundAppProps & { readonly locale: Locale }) {
+  const parent = useRef<HTMLDivElement>(null);
+  const session = useRef<AbortController | null>(null);
+  const [status, setStatus] = useState<
+    'guestWaiting' | 'guestEditing' | 'guestEnded' | 'collaborationFailed'
+  >('guestWaiting');
+  const [source, setSource] = useState('');
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = message(locale, 'collaboration');
+    adapter.setLocale?.(locale);
+    const connection = new AbortController();
+    const { signal } = connection;
+    session.current = connection;
+    let editor: EditorController | undefined;
+    let text = '';
+    signal.addEventListener('abort', () => {
+      queueMicrotask(() => editor?.destroy());
+      if (session.current !== connection) return;
+      setSource(text);
+      setStatus(
+        signal.reason === 'timeout' || signal.reason === 'error'
+          ? 'collaborationFailed'
+          : 'guestEnded',
+      );
+    });
+    async function start() {
+      await adapter.initialize();
+      if (signal.aborted || !parent.current) return;
+      editor = await adapter.createEditor(parent.current, '', (value) => {
+        text = value;
+      });
+      if (signal.aborted) {
+        editor.destroy();
+        return;
+      }
+      await connectWindows(editor, 'guest', window.opener, connection);
+      if (!signal.aborted) setStatus('guestEditing');
+    }
+    void start().catch(() => connection.abort('error'));
+    return () => {
+      session.current = null;
+      connection.abort();
+    };
+  }, [adapter, locale]);
+
+  const ended = status === 'guestEnded' || status === 'collaborationFailed';
+  return (
+    <Provider background="base" locale={locale} styles={shellStyle}>
+      <header className={paneHeaderStyle}>
+        <h1 className={brandNameStyle}>{message(locale, 'collaboration')}</h1>
+        {!ended && (
+          <ActionButton onPress={() => session.current?.abort()}>
+            {message(locale, 'endCollaboration')}
+          </ActionButton>
+        )}
+      </header>
+      <main className={paneStyle}>
+        <div className={paneHeaderStyle} role="status">
+          <span className={style({ font: 'body' })}>
+            {message(locale, status)}
+          </span>
+        </div>
+        {ended ? (
+          <div className={scrollAreaStyle}>
+            <pre className={guideExampleStyle}>{source}</pre>
+          </div>
+        ) : (
+          <div
+            className={`playground-editor-host ${editorSessionStyle}`}
+            inert={status !== 'guestEditing'}
+            ref={parent}
+          />
+        )}
+      </main>
+    </Provider>
+  );
+}
+
 export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
+  const { hash } = window.location;
+  if (hash === '#coedit-en' || hash === '#coedit-ja') {
+    return (
+      <CollaborationGuest
+        adapter={adapter}
+        locale={hash === '#coedit-ja' ? 'ja' : 'en'}
+      />
+    );
+  }
+  return <Workspace adapter={adapter} />;
+}
+
+function Workspace({ adapter }: PlaygroundAppProps) {
   const boot = useMemo(() => initialSource(adapter), [adapter]);
   const [documents, setDocuments] = useState(boot.initial);
   const [loaded, setLoaded] = useState(false);
@@ -1184,6 +1465,9 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   const [pendingJump, setPendingJump] = useState<TextRange | null>(null);
   const [pendingCommand, setPendingCommand] = useState<string | null>(null);
   const isMobile = useMedia('(max-width: 767px)');
+  const coarse = useMedia('(pointer: coarse)');
+  const touch = isMobile && coarse;
+  const [toolsOpen, setToolsOpen] = useState(true);
   const isCompact = useMedia('(max-width: 1100px)');
   const colorScheme = useEffectiveColorScheme(preferences.colorScheme);
   const revisionRef = useRef(0);
@@ -1221,6 +1505,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
     detach: detachEditor,
   } = usePersistentEditor({
     adapter,
+    documentSlot: documents.active,
     enabled:
       adapter.createEditorDuringInitialization || initialization === 'ready',
     onChange: onEditorChange,
@@ -1229,6 +1514,29 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
     settingValues,
     value: source,
   });
+
+  const collaboration = useCollaboration(
+    editorController,
+    locale,
+    documents.active,
+  );
+  const stopCollaboration = collaboration.stop;
+  const commandAdapter =
+    loaded && editorController?.collaborate && !collaboration.active
+      ? {
+          ...adapter,
+          commands: [
+            ...adapter.commands,
+            {
+              id: COLLABORATE,
+              label: {
+                en: message('en', 'coedit'),
+                ja: message('ja', 'coedit'),
+              },
+            },
+          ],
+        }
+      : adapter;
 
   const openDialog = useCallback(
     (nextDialog: Exclude<DialogName, null>, fallbackId?: string) => {
@@ -1543,15 +1851,17 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
 
   const loadSample = useCallback(
     (id: string) => {
+      if (id === 'archive') return openDialog('archive');
       const sample = adapter.samples.find((candidate) => candidate.id === id);
       if (!sample && id !== 'new-document') return;
+      stopCollaboration();
       setSelectedSample(sample?.id ?? null);
       setDocuments((current) => openDocument(current, sample?.source ?? ''));
       setEditorMountRevision((revision) => revision + 1);
       setMobilePane('editor');
       if (sample) ToastQueue.positive(message(locale, 'sampleLoaded'));
     },
-    [adapter.samples, locale],
+    [adapter.samples, locale, openDialog, stopCollaboration],
   );
 
   const share = useCallback(() => {
@@ -1616,12 +1926,15 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
       aria-label={message(locale, 'more')}
       id="playground-overflow-trigger"
       onAction={menuAction}
-      size="M"
+      size={touch ? 'L' : 'M'}
     >
       <MenuItem id="sample:new-document">
         <TextIcon />
         <MenuText>{message(locale, 'newDocument')}</MenuText>
       </MenuItem>
+      {adapter.archive && (
+        <MenuItem id="sample:archive">{message(locale, 'importWork')}</MenuItem>
+      )}
       {adapter.samples.map((sample) => (
         <MenuItem id={`sample:${sample.id}`} key={sample.id}>
           <TextIcon />
@@ -1690,6 +2003,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
     <EditorPane
       attachEditor={attachEditor}
       detachEditor={detachEditor}
+      endCollaboration={collaboration.active ? stopCollaboration : undefined}
       locale={locale}
     />
   );
@@ -1769,16 +2083,19 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   } else if (isMobile) {
     workspace = (
       <div className={paneStyle}>
-        <div className={mobileToolsStyle}>
+        <div
+          className={touch && !toolsOpen ? hiddenPaneStyle : mobileToolsStyle}
+          id="playground-mobile-tools"
+        >
           <ActionButton
             id="playground-mobile-outline-trigger"
             isDisabled={displayInitialization !== 'ready'}
             onPress={() =>
               openDialog('outline', 'playground-mobile-outline-trigger')
             }
-            size="S"
+            size={touch ? 'L' : 'S'}
           >
-            <ViewList />
+            {!touch && <ViewList />}
             <ActionButtonText>{message(locale, 'outline')}</ActionButtonText>
           </ActionButton>
           <ActionButton
@@ -1787,9 +2104,9 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
             onPress={() =>
               openDialog('diagnostics', 'playground-mobile-diagnostics-trigger')
             }
-            size="S"
+            size={touch ? 'L' : 'S'}
           >
-            <InfoCircle />
+            {!touch && <InfoCircle />}
             <ActionButtonText>
               {`${message(locale, 'diagnostics')} (${analysis.diagnostics.length})`}
             </ActionButtonText>
@@ -1893,6 +2210,20 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           )}
         </div>
         <div className={headerActionsStyle}>
+          {touch && (
+            <ActionButton
+              aria-controls="playground-mobile-tools"
+              aria-expanded={toolsOpen}
+              aria-label={message(
+                locale,
+                toolsOpen ? 'hideTools' : 'showTools',
+              )}
+              onPress={() => setToolsOpen(!toolsOpen)}
+              size="L"
+            >
+              {toolsOpen ? <ChevronUp /> : <ChevronDown />}
+            </ActionButton>
+          )}
           {isCompact ? (
             headerMenu
           ) : (
@@ -1907,6 +2238,11 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
                 <PickerItem id="new-document">
                   {message(locale, 'newDocument')}
                 </PickerItem>
+                {adapter.archive && (
+                  <PickerItem id="archive">
+                    {message(locale, 'importWork')}
+                  </PickerItem>
+                )}
                 {adapter.samples.map((sample) => (
                   <PickerItem id={sample.id} key={sample.id}>
                     {localized(sample.title, locale)}
@@ -1973,13 +2309,17 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           )}
         </div>
       </header>
-      <main className={workspaceStyle}>
+      <main
+        className={workspaceStyle}
+        data-preview-style={preferences.webPreview ? 'web' : 'book'}
+      >
         {tabs.length === 1 ? (
           workspace
         ) : (
           <Tabs
             aria-label={message(locale, 'documents')}
             onSelectionChange={(key) => {
+              stopCollaboration();
               setSelectedSample(null);
               setDocuments((current) => ({ ...current, active: Number(key) }));
               setEditorMountRevision((revision) => revision + 1);
@@ -2003,13 +2343,28 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
         )}
       </main>
       <ActiveDialog
-        adapter={adapter}
+        adapter={commandAdapter}
         analysis={analysis}
         dialog={dialog}
         locale={locale}
         onDismiss={dismissDialog}
+        onImport={(text) => {
+          stopCollaboration();
+          dismissDialog();
+          setSelectedSample(null);
+          setDocuments((current) => openDocument(current, text));
+          setEditorMountRevision((revision) => revision + 1);
+          setMobilePane('editor');
+        }}
         onJump={jumpToRange}
-        onRunCommand={runCommand}
+        onRunCommand={(id) => {
+          if (id !== COLLABORATE) return runCommand(id);
+          setDialog(null);
+          if (isMobile) setMobilePane('editor');
+          if (preferences.layout === 'preview')
+            setPreference('layout', 'split');
+          collaboration.start();
+        }}
         preferences={preferences}
         setPreference={setPreference}
         settingValues={settingValues}

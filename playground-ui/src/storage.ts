@@ -10,12 +10,44 @@ const PREFERENCES_KEY = 'aozora-playground:preferences:v2';
 const MIGRATION_KEY = 'aozora-playground:migrated:v2';
 const DRAFT_PREFIX = 'aozora-playground:draft:v1:';
 const SETTINGS_PREFIX = 'aozora-playground:settings:v1:';
+const MAX_HISTORY_CHARS = 1_000_000;
+
+export function editorHistory(productId: string, slot: number) {
+  const key = `aozora-playground:history:v1:${productId}:${slot}`;
+  return {
+    read(source: string): unknown {
+      try {
+        const data = globalThis.sessionStorage.getItem(key);
+        if (!data || data.length > MAX_HISTORY_CHARS) return null;
+        const snapshot: unknown = JSON.parse(data);
+        return snapshot &&
+          typeof snapshot === 'object' &&
+          'doc' in snapshot &&
+          snapshot.doc === source
+          ? snapshot
+          : null;
+      } catch {
+        return null;
+      }
+    },
+    save(snapshot: unknown) {
+      try {
+        const data = JSON.stringify(snapshot);
+        globalThis.sessionStorage.removeItem(key);
+        if (data.length <= MAX_HISTORY_CHARS) {
+          globalThis.sessionStorage.setItem(key, data);
+        }
+      } catch {}
+    },
+  };
+}
 
 export interface UserPreferences {
   colorScheme: ColorSchemePreference;
   locale: Locale;
   layout: LayoutMode;
   writingDirection: WritingDirection;
+  webPreview: boolean;
   outlineOpen: boolean;
 }
 
@@ -92,6 +124,7 @@ export function defaultPreferences(): UserPreferences {
     locale: navigatorLocale(),
     layout: 'split',
     writingDirection: 'horizontal',
+    webPreview: false,
     outlineOpen: false,
   };
 }
@@ -137,6 +170,7 @@ export function loadPreferences(): UserPreferences {
       queryLocale() ??
       (isLocale(combined.locale) ? combined.locale : defaults.locale),
     layout: isLayout(combined.layout) ? combined.layout : defaults.layout,
+    webPreview: combined.webPreview === true,
     writingDirection: isDirection(combined.writingDirection)
       ? combined.writingDirection
       : defaults.writingDirection,

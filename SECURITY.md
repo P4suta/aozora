@@ -2,13 +2,12 @@
 
 ## Reporting a vulnerability
 
-Report security vulnerabilities privately.
-Examples include parser crashes on untrusted input, memory-safety violations, and HTML-injection bypasses in the renderer.
-Don't open a public issue for a vulnerability.
+To report a vulnerability, email [security@yasunobu.dev](mailto:security@yasunobu.dev) with the subject `[aozora security] <short summary>`.
+You can also use [GitHub's private reporting form](https://github.com/P4suta/aozora/security/advisories/new).
+Keep vulnerability details out of public issues.
 
-1. Open a private report through [GitHub Security Advisories](https://github.com/P4suta/aozora/security/advisories/new).
-   Private reports support discussion and patching before disclosure.
-2. Send a private report by email to `42543015+P4suta@users.noreply.github.com` with the subject `[aozora security] <short summary>` as an alternative.
+Examples include parser crashes on untrusted input, memory-safety violations, and HTML-injection bypasses in the renderer.
+Private reports support discussion and patching before disclosure.
 
 Please include:
 
