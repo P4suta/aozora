@@ -2,7 +2,48 @@
 
 #![cfg(unix)]
 
+use std::fs;
 use std::process::Command;
+
+#[test]
+fn native_checks_use_the_selected_clang_for_both_probes() {
+    let fixture = r#"
+        set -eu
+        uname() { echo Linux; }
+        clang() { return 1; }
+        valgrind() { return 0; }
+        export LIBCLANG_PATH="$PWD/lib"
+        export CLANG_PATH="$PWD/host clang"
+        mkdir -p lib include/clang-c
+        touch lib/libclang.so include/clang-c/Index.h
+        if [[ "$scenario" != missing ]]; then touch include/stdbool.h; fi
+        chmod +x "$CLANG_PATH"
+        source "$1"
+    "#;
+    let probe = r#"#!/usr/bin/env bash
+        if [[ "$1" == -print-resource-dir ]]; then
+            pwd
+        else
+            [[ "$*" == "-fsyntax-only -x c -" && "$scenario" != broken ]] &&
+                grep -F '#include <stdbool.h>'
+        fi
+    "#;
+    for (scenario, expected) in [("valid", true), ("missing", false), ("broken", false)] {
+        let directory = tempfile::tempdir().expect("Clang fixture");
+        fs::write(directory.path().join("host clang"), probe).expect("host compiler");
+        let script = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../scripts/check-native-prerequisites.sh"
+        );
+        let output = Command::new("bash")
+            .current_dir(directory.path())
+            .env("scenario", scenario)
+            .args(["-c", fixture, "test", script])
+            .output()
+            .expect("probe host compiler");
+        assert_eq!(output.status.success(), expected, "{scenario}: {output:?}");
+    }
+}
 
 #[test]
 fn sanitizers_only_instrument_the_workspace_command() {
