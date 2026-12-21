@@ -1280,6 +1280,36 @@ mod tests {
     }
 
     #[test]
+    fn paired_upright_respects_delimiters_blocks_and_ruby_scope() {
+        let open = "［＃縦中横］";
+        let close = "［＃縦中横終わり］";
+        let glyph = "※［＃「ローマ数字1」、1-13-21］";
+        for (body, paired) in [
+            (format!("{glyph}{open}12"), false),
+            (format!("{close}{glyph}"), false),
+            (format!("{glyph}［＃改ページ］"), false),
+            (format!("{glyph}［＃謎］"), true),
+            (format!("漢｜字《じ》{glyph}"), true),
+            (format!("字［＃「字」の左に「じ」のルビ］{glyph}"), true),
+        ] {
+            let input = format!("{open}{body}{close}");
+            let view = crate::parse(input.as_str()).expect("input").snapshot();
+            let node = view
+                .nodes()
+                .iter()
+                .find(|node| node.kind() == crate::NodeKind::CombineUpright);
+            assert_eq!(
+                node.and_then(|node| view.slice(node.span())),
+                paired.then_some(input.as_str()),
+                "{input}"
+            );
+            if paired {
+                assert_eq!(view.to_source(), input);
+            }
+        }
+    }
+
+    #[test]
     fn upright_closers_consume_only_the_latest_opening_marker() {
         let glyph = "※［＃「ローマ数字1」、1-13-21］";
         let open = "［＃縦中横］";

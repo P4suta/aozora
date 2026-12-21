@@ -5,7 +5,9 @@ pub(crate) const fn precedes(start: u32, len: usize, cutoff: u32) -> bool {
     }
 }
 
+/// `mutants::skip` applies because host tests omit Kani proofs.
 #[cfg(kani)]
+#[cfg_attr(test, mutants::skip)]
 mod proofs {
     use super::precedes;
 
@@ -23,7 +25,9 @@ mod proofs {
     }
 }
 
+/// `mutants::skip` applies because host tests omit Kani controls.
 #[cfg(kani)]
+#[cfg_attr(test, mutants::skip)]
 mod rejecting_controls {
     use super::precedes;
 
