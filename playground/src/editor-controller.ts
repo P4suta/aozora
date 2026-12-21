@@ -111,6 +111,10 @@ export function createEditor(
 
   return {
     enableEngineFeatures,
+    async collaborate(port, role, signal) {
+      const { collaborate } = await import('./editor/collaboration');
+      return collaborate(view, port, role, signal);
+    },
     syncScroll: (preview, direction) =>
       syncScroll(view.scrollDOM, preview, direction),
     refreshLocale() {

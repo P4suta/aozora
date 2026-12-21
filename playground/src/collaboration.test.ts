@@ -1,0 +1,58 @@
+import { undo } from '@codemirror/commands';
+import { EditorView } from '@codemirror/view';
+import { expect, it } from 'vitest';
+
+import { createEditor } from './editor-controller';
+
+function nextUpdate(port: MessagePort) {
+  return new Promise<void>((resolve) =>
+    port.addEventListener('message', () => resolve(), { once: true }),
+  );
+}
+
+it('synchronizes concurrent edits while keeping undo local', async () => {
+  if (!globalThis.document) {
+    const dom = 'happy-dom';
+    const { Window } = await import(dom);
+    const window = new Window();
+    const { document, MutationObserver, ResizeObserver } = window;
+    Object.assign(globalThis, {
+      window,
+      document,
+      MutationObserver,
+      ResizeObserver,
+    });
+  }
+  const mount = (text: string) => {
+    const node = document.createElement('div');
+    const editor = createEditor(node, text, () => {});
+    const view = EditorView.findFromDOM(node.querySelector('.cm-content')!)!;
+    return { editor, view, text: () => view.state.doc.toString() };
+  };
+  const host = mount('青𠀋');
+  const guest = mount('');
+  const session = new AbortController();
+  const { port1, port2 } = new MessageChannel();
+  try {
+    await Promise.all([
+      host.editor.collaborate?.(port1, 'host', session.signal),
+      guest.editor.collaborate?.(port2, 'guest', session.signal),
+    ]);
+    expect(guest.text()).toBe('青𠀋');
+    host.view.dispatch({ changes: { from: 0, insert: '朝' } });
+    guest.editor.setSetting('halfWidthConversion', false);
+    guest.view.dispatch({ changes: { from: 3, insert: '[' } });
+    await Promise.all([nextUpdate(port1), nextUpdate(port2)]);
+    expect(host.text()).toBe('朝青𠀋[');
+    expect(guest.text()).toBe(host.text());
+    expect(undo(host.view)).toBe(true);
+    await nextUpdate(port2);
+    expect(guest.text()).toBe('青𠀋[');
+  } finally {
+    session.abort();
+    host.editor.destroy();
+    guest.editor.destroy();
+    port1.close();
+    port2.close();
+  }
+});
