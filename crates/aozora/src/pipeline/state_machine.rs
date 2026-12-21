@@ -450,7 +450,7 @@ fn paired_upright(
         match span.kind {
             SpanKind::Plain => plan.push(PlannedSegment::Text(span.source_span)),
             SpanKind::Aozora(Node::Gaiji(gaiji)) => {
-                has_gaiji = true;
+                has_gaiji |= !gaiji.standalone;
                 plan.push(PlannedSegment::Ready(Segment::Gaiji(gaiji)));
             }
             SpanKind::Aozora(Node::Directive(_))
@@ -1190,6 +1190,26 @@ mod tests {
             assert!(html.contains("aozora-combine-upright"));
             let saved = crate::parse(view.to_source()).expect("valid source");
             assert_eq!(saved.snapshot().to_html(), html);
+        }
+    }
+
+    #[test]
+    fn upright_requires_a_direct_gaiji_reference_mark() {
+        let note = "［＃「ローマ数字1」、1-13-21］";
+        for (body, expected) in [
+            (note.to_owned(), false),
+            (format!("※{note}{note}"), true),
+            (format!("{note}※{note}"), true),
+        ] {
+            let source = format!("［＃縦中横］{body}［＃縦中横終わり］");
+            let snapshot = crate::parse(source.as_str())
+                .expect("valid source")
+                .snapshot();
+            assert_eq!(
+                snapshot.to_html().contains("aozora-combine-upright"),
+                expected
+            );
+            assert_eq!(snapshot.to_source(), source);
         }
     }
 
