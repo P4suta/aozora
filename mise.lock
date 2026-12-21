@@ -437,6 +437,58 @@ checksum_source = "mise-versions"
 url = "https://github.com/casey/just/releases/download/1.59.0/just-1.59.0-x86_64-pc-windows-msvc.zip"
 url_api = "https://api.github.com/repos/casey/just/releases/assets/643131303"
 
+[[tools.lean]]
+version = "4.34.1"
+backend = "github:leanprover/lean4"
+
+[tools.lean.options]
+asset_pattern = "lean-*-linux_aarch64.tar.zst"
+
+[tools.lean."platforms.linux-arm64"]
+checksum = "sha256:fdb974c2cdb4627e090d5d4007b913e09d13c4868720fb5594e22808b3de9e37"
+checksum_source = "mise-versions"
+url = "https://github.com/leanprover/lean4/releases/download/v4.34.1/lean-4.34.1-linux_aarch64.tar.zst"
+url_api = "https://api.github.com/repos/leanprover/lean4/releases/assets/586761736"
+
+[[tools.lean]]
+version = "4.34.1"
+backend = "github:leanprover/lean4"
+
+[tools.lean.options]
+asset_pattern = "lean-*-linux.tar.zst"
+
+[tools.lean."platforms.linux-x64"]
+checksum = "sha256:47bf4bbd78f70c2e9670598ab7124d92b6efb7330ff33e5fbb4030f6fd72e4e4"
+checksum_source = "mise-versions"
+url = "https://github.com/leanprover/lean4/releases/download/v4.34.1/lean-4.34.1-linux.tar.zst"
+url_api = "https://api.github.com/repos/leanprover/lean4/releases/assets/586761733"
+
+[[tools.lean]]
+version = "4.34.1"
+backend = "github:leanprover/lean4"
+
+[tools.lean.options]
+asset_pattern = "lean-*-darwin_aarch64.tar.zst"
+
+[tools.lean."platforms.macos-arm64"]
+checksum = "sha256:65f22a4f047738ec742667b3247e836a86ebf06eabc12655c3dee00637e37866"
+checksum_source = "mise-versions"
+url = "https://github.com/leanprover/lean4/releases/download/v4.34.1/lean-4.34.1-darwin_aarch64.tar.zst"
+url_api = "https://api.github.com/repos/leanprover/lean4/releases/assets/586761729"
+
+[[tools.lean]]
+version = "4.34.1"
+backend = "github:leanprover/lean4"
+
+[tools.lean.options]
+asset_pattern = "lean-*-darwin.tar.zst"
+
+[tools.lean."platforms.macos-x64"]
+checksum = "sha256:c2fee70250444e46c1106a27bddfef948d1e563eef431eaac05bb946b2f73d3a"
+checksum_source = "mise-versions"
+url = "https://github.com/leanprover/lean4/releases/download/v4.34.1/lean-4.34.1-darwin.tar.zst"
+url_api = "https://api.github.com/repos/leanprover/lean4/releases/assets/586761735"
+
 [[tools.lefthook]]
 version = "2.2.2"
 backend = "aqua:evilmartians/lefthook"
