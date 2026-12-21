@@ -1,0 +1,24 @@
+{
+  "name": "ruby_accent_digraph",
+  "meta": {
+    "feature": "ruby",
+    "level": "must",
+    "spec_section": "6.1",
+    "note": "[provenance:hand-derived §4.3 + §6.1 + AOZORA-ANNOTATION 2026-12-21] The guide gives the whole accented word one reading. The note spans both delimiters."
+  },
+  "source": "〔E'tude〕《エチュード》\n",
+  "expected": {
+    "html": "<p><ruby>Étude<rp>(</rp><rt>エチュード</rt><rp>)</rp></ruby></p>\n",
+    "serialize": "〔Étude〕《エチュード》\n",
+    "nodes": [
+      {"kind": "ruby", "span": {"start": 0, "end": 33}}
+    ],
+    "pairs": [
+      {"kind": "tortoise", "open": {"start": 0, "end": 3}, "close": {"start": 9, "end": 12}},
+      {"kind": "ruby", "open": {"start": 12, "end": 15}, "close": {"start": 30, "end": 33}}
+    ],
+    "diagnostics": [
+      {"code": "accent-decomposition-applied", "severity": "note", "span": {"start": 0, "end": 12}}
+    ]
+  }
+}

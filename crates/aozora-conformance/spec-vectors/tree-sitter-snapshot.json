@@ -498,6 +498,16 @@
       "sexp": "(document (text) (gaiji) (text) (newline))"
     },
     {
+      "name": "ruby_accent_composed",
+      "error": false,
+      "sexp": "(document (text) (literal_markup) (text) (text) (newline))"
+    },
+    {
+      "name": "ruby_accent_digraph",
+      "error": false,
+      "sexp": "(document (text) (literal_markup) (text) (text) (newline))"
+    },
+    {
       "name": "ruby_attached",
       "error": false,
       "sexp": "(document (text) (slug) (newline))"
@@ -531,6 +541,26 @@
       "name": "ruby_implicit_small_ke",
       "error": false,
       "sexp": "(document (implicit_ruby) (newline))"
+    },
+    {
+      "name": "ruby_iteration_prefixed",
+      "error": false,
+      "sexp": "(document (text) (gaiji) (literal_markup) (text) (text) (newline))"
+    },
+    {
+      "name": "ruby_iteration_prefixed_explicit",
+      "error": false,
+      "sexp": "(document (text) (explicit_ruby) (newline))"
+    },
+    {
+      "name": "ruby_iteration_short",
+      "error": false,
+      "sexp": "(document (text) (gaiji) (literal_markup) (text) (text) (newline))"
+    },
+    {
+      "name": "ruby_iteration_short_explicit",
+      "error": false,
+      "sexp": "(document (text) (explicit_ruby) (newline))"
     },
     {
       "name": "ruby_retarget",
