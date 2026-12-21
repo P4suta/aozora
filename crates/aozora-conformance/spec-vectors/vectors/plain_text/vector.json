@@ -8,6 +8,8 @@
   },
   "source": "こんにちは、世界。\n",
   "expected": {
+    "nodes": [],
+    "pairs": [],
     "html": "<p>こんにちは、世界。</p>\n",
     "serialize": "こんにちは、世界。\n",
     "diagnostics": []

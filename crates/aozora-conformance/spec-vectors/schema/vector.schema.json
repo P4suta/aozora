@@ -6,6 +6,14 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "meta", "source", "expected"],
+  "if": {
+    "properties": {"meta": {"properties": {"level": {"const": "must"}}}}
+  },
+  "then": {
+    "properties": {
+      "expected": {"required": ["nodes", "pairs", "diagnostics", "serialize", "html"]}
+    }
+  },
   "properties": {
     "name": {
       "type": "string",
@@ -15,14 +23,14 @@
     "meta": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["feature", "level", "note"],
+      "required": ["feature", "level", "spec_section", "note"],
       "properties": {
         "feature": { "type": "string", "description": "Notation family this case exercises (e.g. \"ruby\", \"bouten\")." },
         "level": {
           "enum": ["must", "should", "may"],
-          "description": "Conformance level (§10). `must`: a conforming processor MUST match every listed projection. `should`/`may` scale down."
+          "description": "Conformance level for normative projections under §10. Reference HTML is informative."
         },
-        "spec_section": { "type": "string", "description": "Section that defines this behaviour, e.g. \"6.1\"." },
+        "spec_section": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*$", "description": "Section that defines the behavior." },
         "note": {
           "type": "string",
           "pattern": "^\\[provenance:",
@@ -47,9 +55,15 @@
     "expected": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Projections. A `must` vector MUST carry `html`, `serialize`, and `diagnostics`; `nodes`/`pairs`/`container_pairs` are present when the case asserts structure.",
+      "anyOf": [
+        {"required": ["nodes"]},
+        {"required": ["pairs"]},
+        {"required": ["serialize"]},
+        {"required": ["diagnostics"]}
+      ],
+      "description": "Every must vector contains all five projections. An empty array asserts that no entries occur.",
       "properties": {
-        "html": { "type": "string", "description": "Reference HTML rendering (§8). Informative unless the case's level pins it." },
+        "html": { "type": "string", "description": "Informative reference rendering under §8." },
         "serialize": { "type": "string", "description": "Default serialization (§7.6). Canonical for well-formed notation; byte-identical to decoded source when parsing reports unclosed-bracket, mismatched-container-close, or nested-ruby. Explicit normalization operations are outside this projection." },
         "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" }, "description": "Recognised nodes in source order, each with its SOURCE-coordinate span. Container open/close appear as `containerOpen`/`containerClose` nodes." },
         "pairs": { "type": "array", "items": { "$ref": "#/$defs/pair" }, "description": "Delimiter pairs (ruby, quotes) with source spans for each side." },
