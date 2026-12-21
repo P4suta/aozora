@@ -51,7 +51,6 @@ pub(super) struct Ctx {
     diagnostic_policy: DiagnosticPolicy,
 }
 
-#[must_use]
 pub(crate) fn run_engine(
     args: &FmtArgs,
     encoding: Encoding,
