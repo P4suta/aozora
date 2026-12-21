@@ -80,17 +80,25 @@ jobs:
         with:
           toolchain: "1.100.1"
 
-      - name: Install cargo-semver-checks
+      - name: Install release proposal tools
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
-          tool: cargo-semver-checks@0.52.0
+          tool: cargo-semver-checks@0.52.0,release-plz@0.5.0
+
+      - name: Set the commit author to the release app
+        env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          login="${APP_SLUG}[bot]"
+          id="$(gh api "/users/$login" --jq .id)"
+          git config --global user.name "$login"
+          git config --global user.email "${id}+${login}@users.noreply.github.com"
 
       - name: release-plz release-pr
-        uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
-        with:
-          command: release-pr
         env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          GIT_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: release-plz release-pr --repo-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
 
   release-plz-release:
     name: Publish qualified release
