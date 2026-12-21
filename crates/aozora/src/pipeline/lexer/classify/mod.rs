@@ -187,6 +187,13 @@ fn first_nested_ruby_open(events: &[PairEvent], lo: usize, hi: usize) -> Option<
     })
 }
 
+fn ruby_bar_offset(text: Span, bar: Span) -> Option<usize> {
+    if bar.end > text.end {
+        return None;
+    }
+    usize::try_from(bar.start.checked_sub(text.start)?).ok()
+}
+
 fn empty_explicit_ruby_span(
     bar_byte_offset: Option<usize>,
     preceding_start: u32,
@@ -799,10 +806,11 @@ where
         }
 
         let preceding_start = self.pending_plain_start.unwrap_or(open_span.start);
+        let prev_text_range = Span::new(preceding_start, open_span.start);
+        let bar_byte_offset = explicit_bar.and_then(|bar| ruby_bar_offset(prev_text_range, bar));
         if preceding_start >= open_span.start
-            || explicit_bar.is_some_and(|bar| bar.start < preceding_start)
-                && ruby_word(Span::new(preceding_start, open_span.start).slice(self.source))
-                    .is_some()
+            || matches!((explicit_bar, bar_byte_offset), (Some(_), None))
+                && ruby_word(prev_text_range.slice(self.source)).is_some()
         {
             return self.try_structured_explicit_ruby(StructuredRubyInput {
                 body,
@@ -811,14 +819,6 @@ where
                 bar: explicit_bar,
             });
         }
-        let prev_text_range = Span::new(preceding_start, open_span.start);
-        let bar_byte_offset = explicit_bar
-            .filter(|bar| preceding_start <= bar.start && bar.end <= open_span.start)
-            .map(|bar| {
-                usize::try_from(bar.start.saturating_sub(preceding_start))
-                    .expect("source span offset fits usize")
-            });
-
         let (synth, synth_links, synth_open_idx) =
             build_synth_ruby_view(body, prev_text_range, bar_byte_offset)?;
         let synth_close_idx = synth_open_idx.saturating_add(close_idx.saturating_sub(open_idx));
@@ -1683,6 +1683,15 @@ mod tests {
         assert_eq!(out.spans[0].kind, SpanKind::Plain);
         assert_eq!(out.spans[1].kind, SpanKind::Newline);
         assert_eq!(out.spans[2].kind, SpanKind::Plain);
+    }
+
+    #[test]
+    fn ruby_bar_offset_requires_the_whole_marker_in_pending_text() {
+        let bar = Span::new(3, 6);
+        assert_eq!(ruby_bar_offset(Span::new(0, 6), bar), Some(3));
+        assert_eq!(ruby_bar_offset(Span::new(3, 9), bar), Some(0));
+        assert_eq!(ruby_bar_offset(Span::new(6, 9), bar), None);
+        assert_eq!(ruby_bar_offset(Span::new(0, 3), bar), None);
     }
 
     #[test]
