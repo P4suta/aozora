@@ -13,7 +13,20 @@ const DECIMAL_RADIX: usize = 10;
 
 use crate::syntax::format::AccentMark;
 
-#[cfg(test)]
+pub(crate) fn ruby_word(text: &str) -> Option<&str> {
+    let body = text.strip_prefix('〔')?.strip_suffix('〕')?;
+    let mut accented = false;
+    for ch in body.chars() {
+        if !ch.is_ascii_alphabetic() {
+            if !ACCENT_TABLE.iter().any(|&(_, composed)| ch == composed) {
+                return None;
+            }
+            accented = true;
+        }
+    }
+    accented.then_some(body)
+}
+
 pub(crate) const ACCENT_TABLE: &[(&str, char)] = &[
     ("ae&", 'æ'),
     ("AE&", 'Æ'),

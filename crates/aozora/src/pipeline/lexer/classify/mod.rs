@@ -9,6 +9,7 @@ use core::mem;
 use core::ops::Range;
 use std::collections::VecDeque;
 
+use crate::syntax::accent::ruby_word;
 use crate::syntax::alloc::Allocator;
 use crate::syntax::ast::{Content, Directive, Gaiji, Node, Segment, node_is_content_segment};
 use crate::syntax::{DirectiveKind, RegionClose, RegionFormat, Span, ruby_base_class};
@@ -798,7 +799,11 @@ where
         }
 
         let preceding_start = self.pending_plain_start.unwrap_or(open_span.start);
-        if preceding_start >= open_span.start {
+        if preceding_start >= open_span.start
+            || explicit_bar.is_some_and(|bar| bar.start < preceding_start)
+                && ruby_word(Span::new(preceding_start, open_span.start).slice(self.source))
+                    .is_some()
+        {
             return self.try_structured_explicit_ruby(StructuredRubyInput {
                 body,
                 open_idx,
@@ -1535,6 +1540,9 @@ fn push_text_segment(
 }
 
 fn trailing_ruby_base_start(text: &str) -> usize {
+    if ruby_word(text).is_some() {
+        return 0;
+    }
     let Some(last) = text.chars().next_back() else {
         return text.len();
     };
@@ -1675,6 +1683,35 @@ mod tests {
         assert_eq!(out.spans[0].kind, SpanKind::Plain);
         assert_eq!(out.spans[1].kind, SpanKind::Newline);
         assert_eq!(out.spans[2].kind, SpanKind::Plain);
+    }
+
+    #[test]
+    fn accent_word_is_a_single_ruby_base_before_and_after_composition() {
+        for word in ["〔E'tude〕", "〔Étude〕", "〔OE&uvre〕", "〔Œuvre〕"] {
+            let base = if word.contains("tude") {
+                "Étude"
+            } else {
+                "Œuvre"
+            };
+            for marker in ["", "｜"] {
+                let ruby = format!("{marker}{word}《読み》");
+                let view = crate::parse(format!("前{ruby}")).expect("input").snapshot();
+                let span = view
+                    .nodes()
+                    .first()
+                    .and_then(|node| view.slice(node.span()));
+                assert_eq!(span, Some(ruby.as_str()));
+                assert_eq!(
+                    view.to_html(),
+                    format!("<p>前<ruby>{base}<rp>(</rp><rt>読み</rt><rp>)</rp></ruby></p>\n")
+                );
+            }
+        }
+        for literal in ["〔abc〕", "〔注〕", "〔〕", "〔un été〕", "〔é!〕"] {
+            let input = format!("{literal}《読み》");
+            let snapshot = crate::parse(input).expect("input").snapshot();
+            assert!(snapshot.rubies().next().is_none(), "{literal}");
+        }
     }
 
     #[test]
