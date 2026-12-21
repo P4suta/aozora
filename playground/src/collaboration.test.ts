@@ -10,7 +10,7 @@ function nextUpdate(port: MessagePort) {
   );
 }
 
-it('synchronizes concurrent edits while keeping undo local', async () => {
+async function setupEditorDocument() {
   if (!globalThis.document) {
     const dom = 'happy-dom';
     const { Window } = await import(dom);
@@ -23,12 +23,37 @@ it('synchronizes concurrent edits while keeping undo local', async () => {
       ResizeObserver,
     });
   }
-  const mount = (text: string) => {
-    const node = document.createElement('div');
-    const editor = createEditor(node, text, () => {});
-    const view = EditorView.findFromDOM(node.querySelector('.cm-content')!)!;
-    return { editor, view, text: () => view.state.doc.toString() };
-  };
+}
+
+function mount(text: string) {
+  const node = document.createElement('div');
+  const editor = createEditor(node, text, () => {});
+  const view = EditorView.findFromDOM(node.querySelector('.cm-content')!)!;
+  return { editor, view, text: () => view.state.doc.toString() };
+}
+
+it('keeps the selected ruby base after leaving a session', async () => {
+  await setupEditorDocument();
+  const host = mount('春の青空。');
+  const session = new AbortController();
+  const { port1, port2 } = new MessageChannel();
+  try {
+    host.editor.revealRange({ start: 2, end: 4 });
+    await host.editor.collaborate?.(port1, 'host', session.signal);
+    session.abort();
+    expect(host.editor.runCommand('aozora.wrap.ruby')).toBe(true);
+    expect(host.text()).toBe('春の｜青空《》。');
+    expect(host.view.state.selection.main.head).toBe('春の｜青空《'.length);
+  } finally {
+    session.abort();
+    host.editor.destroy();
+    port1.close();
+    port2.close();
+  }
+});
+
+it('synchronizes concurrent edits while keeping undo local', async () => {
+  await setupEditorDocument();
   const host = mount('青𠀋');
   const guest = mount('');
   const session = new AbortController();

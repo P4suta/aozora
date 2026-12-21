@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
 async function start(host: Page) {
-  await host.keyboard.press('Control+Shift+P');
+  await host.keyboard.press('ControlOrMeta+Shift+P');
   const opened = host.waitForEvent('popup');
   await host
     .getByRole('button', { name: 'Co-edit in a new window' })
@@ -94,7 +94,7 @@ test('keeps editing when the browser blocks the guest', async ({ page }) => {
   await page.goto('./');
   const editor = page.locator('.cm-content');
   await editor.click();
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   await page.getByRole('button', { name: 'Co-edit in a new window' }).click();
   await expect(page.getByText('Could not start collaboration.')).toBeVisible();
   await expect(

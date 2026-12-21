@@ -10,6 +10,8 @@ const COMPACT_DESKTOP_VIEWPORT = { width: 900, height: 800 };
 const MOBILE_VIEWPORT = { width: 320, height: 720 };
 const COMPLETION_ACTIVATION_DELAY_MS = 100;
 const PREFERENCES_SAVE_DELAY_MS = 350;
+const FOLD_MODIFIERS =
+  process.platform === 'darwin' ? 'Meta+Alt' : 'Control+Shift';
 const MAX_SCREENSHOT_DIFF_PIXEL_RATIO = 0.01;
 const MOBILE_EDITOR_BOTTOM_TOLERANCE_PX = 4;
 const ANNOTATION_GUIDE_URL = 'https://www.aozora.gr.jp/annotation/';
@@ -85,7 +87,7 @@ test.describe('desktop authoring workspace', () => {
   test('renders the authoring frame and fixed pane scrolling', async ({
     page,
   }) => {
-    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.press('ControlOrMeta+Shift+P');
     await expect(
       page.getByRole('dialog', { name: 'Command palette' }),
     ).toBeVisible();
@@ -180,7 +182,7 @@ test.describe('desktop authoring workspace', () => {
   }) => {
     await replaceEditor(page, '漢字');
     await page.keyboard.press('ControlOrMeta+A');
-    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.press('ControlOrMeta+Shift+P');
     await page.getByRole('button', { name: /Ruby/ }).click();
     await expect(page.locator('.cm-content')).toBeFocused();
     await page.keyboard.insertText('かんじ');
@@ -218,12 +220,12 @@ test.describe('desktop authoring workspace', () => {
     ).toContainText('かんじ');
 
     await replaceEditor(page, sampleText('indent'));
-    await page.keyboard.press('Control+Home');
-    await page.keyboard.press('Control+Shift+BracketLeft');
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.press(`${FOLD_MODIFIERS}+BracketLeft`);
     await expect(page.getByLabel('folded code')).toBeVisible();
     await expect(page.locator('.cm-content')).not.toContainText('花の頃');
 
-    await page.keyboard.press('Control+Shift+BracketRight');
+    await page.keyboard.press(`${FOLD_MODIFIERS}+BracketRight`);
     await expect(page.getByLabel('folded code')).toHaveCount(0);
     await expect(page.locator('.cm-content')).toContainText('花の頃');
   });
@@ -232,10 +234,10 @@ test.describe('desktop authoring workspace', () => {
     page,
   }) => {
     await replaceEditor(page, sampleText('indent'));
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.insertText('\nlocale history marker');
-    await page.keyboard.press('Control+Home');
-    await page.keyboard.press('Control+Shift+BracketLeft');
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.press(`${FOLD_MODIFIERS}+BracketLeft`);
     const originalEditor = await page.locator('.cm-editor').elementHandle();
     expect(originalEditor).not.toBeNull();
     await expect(page.getByLabel('folded code')).toBeVisible();
@@ -640,12 +642,12 @@ test.describe('mobile authoring workspace', () => {
     const editor = page.locator('.cm-content');
     const editorShell = page.locator('.cm-editor');
     await replaceEditor(page, sampleText('indent'));
-    await editor.press('Control+End');
+    await editor.press('ControlOrMeta+End');
     await page.keyboard.insertText('\nmobile history marker');
-    await editor.press('Control+Home');
-    await editor.press('Control+Shift+BracketLeft');
+    await editor.press('ControlOrMeta+Home');
+    await editor.press(`${FOLD_MODIFIERS}+BracketLeft`);
     await expect(page.getByLabel('folded code')).toBeVisible();
-    await editor.press('Control+End');
+    await editor.press('ControlOrMeta+End');
     await editor.press('Shift+Home');
     expect(await page.evaluate(() => getSelection()?.toString())).toBe(
       'mobile history marker',
