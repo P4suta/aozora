@@ -22,12 +22,31 @@ Choose `Print document or save as PDF` and select a PDF destination if your devi
 Rendered exports keep ruby readings and use alternative text for images.
 Some layout and annotations change during conversion.
 
-For other formats, choose `Save source for Pandoc`.
+For command-line conversion, choose `Save source for Pandoc`.
 Run the following commands in the download directory with `aozora` and [Pandoc](https://pandoc.org/MANUAL.html) installed locally.
 
 ```sh
 pandoc --list-output-formats
 aozora pandoc --to html aozora.txt > book.html
+```
+
+### Pandoc in the browser
+
+Download `pandoc-3.15-wasm.zip` from the [official Pandoc release](https://github.com/jgm/pandoc/releases/tag/3.15) and unpack the archive.
+Choose `Load Pandoc 3.15 (pandoc.wasm)` and select `pandoc.wasm`.
+The playground checks the [size and digest](src/pandoc/verified.ts) before compiling the module.
+No installation or document upload is necessary.
+
+Reopen the command palette and search for a [writer](src/pandoc/catalog.ts) such as `docx`, `odt`, `gfm`, or `plain`.
+The writer converts rendered HTML, so a document can lose formatting and annotations.
+Use `Unload Pandoc` or reload the tab to release the module.
+
+The site provides the [runtime notices](public/pandoc-licenses.txt).
+It doesn't distribute the Pandoc binary.
+To test the local module after a production build, run the browser tests from the `playground` directory.
+
+```sh
+AOZORA_PANDOC_WASM=/path/to/pandoc.wasm bun run playwright test e2e/pandoc.spec.ts
 ```
 
 ## Local development
