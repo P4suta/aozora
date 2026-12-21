@@ -312,6 +312,29 @@ mod tests {
     }
 
     #[test]
+    fn renovate_filters_crates_by_workspace_msrv() {
+        let manifest = fs::read_to_string(workspace_root().join("Cargo.toml"))
+            .expect("workspace manifest")
+            .parse::<toml::Table>()
+            .expect("valid TOML");
+        let msrv = manifest["workspace"]["package"]["rust-version"]
+            .as_str()
+            .expect("workspace MSRV");
+        let config = read_json("renovate.json");
+        assert!(
+            config["packageRules"]
+                .as_array()
+                .expect("package rules")
+                .iter()
+                .any(|rule| {
+                    rule["matchDatasources"] == serde_json::json!(["crate"])
+                        && rule["constraintsFiltering"] == "strict"
+                        && rule["constraints"]["rust"] == msrv
+                })
+        );
+    }
+
+    #[test]
     fn vscode_typings_ceiling_is_the_engine_floor() {
         let config = read_json("renovate.json");
         let ceiling = config["packageRules"]
