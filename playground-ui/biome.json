@@ -1,0 +1,4 @@
+{
+  "extends": ["../playground/biome.json"],
+  "files": { "includes": ["src/**/*.ts", "src/**/*.tsx", "biome.json"] }
+}
