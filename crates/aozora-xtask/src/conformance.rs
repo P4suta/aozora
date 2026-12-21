@@ -670,6 +670,9 @@ fn sorted_subdirectories(directory: &Path) -> Result<Vec<fs::DirEntry>, String> 
         .into_iter()
         .filter_map(|(entry, file_type)| file_type.is_dir().then_some(entry))
         .collect::<Vec<_>>();
+    if entries.is_empty() {
+        return Err(format!("no cases found in {}", directory.display()));
+    }
     entries.sort_by_key(fs::DirEntry::file_name);
     Ok(entries)
 }
@@ -859,6 +862,17 @@ mod tests {
             !summary.by_level.contains_key("should"),
             "no should cases → no bucket"
         );
+    }
+
+    #[test]
+    fn conformance_discovery_rejects_empty_suites() {
+        let suite = tempfile::tempdir().expect("suite directory");
+        let root = suite.path();
+        fs::write(root.join("README.md"), "").expect("non-case file");
+        assert!(sorted_subdirectories(root).is_err_and(|err| err.contains("no cases")));
+        fs::create_dir(root.join("plain_text")).expect("case directory");
+        let cases = sorted_subdirectories(root).expect("non-empty suite");
+        assert_eq!(cases.len(), 1);
     }
 
     #[test]
