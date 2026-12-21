@@ -13,6 +13,8 @@ use crate::spec::Diagnostic;
 
 pub(crate) use crate::spec::{PairKind, PairLink};
 
+mod rules;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub(crate) enum PairEvent {
@@ -128,10 +130,7 @@ where
 
             // ADR-0025 makes a bracket close end nested dangling quotes to bound malformed input.
             if pair_kind == PairKind::Bracket
-                && let Some(bracket_pos) = self
-                    .stack
-                    .iter()
-                    .rposition(|&(k, _)| k == PairKind::Bracket)
+                && let Some(bracket_pos) = rules::nearest_bracket(&self.stack, PairKind::Bracket)
             {
                 while self.stack.len() > bracket_pos + 1 {
                     let (k, open_span) = self.stack.pop().expect("len > bracket_pos + 1");
@@ -166,11 +165,7 @@ where
 
     // ADR-0030 ends stray brackets at newlines to keep malformed directives within one line.
     fn newline_event(&mut self, pos: u32) -> PairEvent {
-        if let Some(bracket_pos) = self
-            .stack
-            .iter()
-            .position(|&(kind, _)| kind == PairKind::Bracket)
-        {
+        if let Some(bracket_pos) = rules::outermost_bracket(&self.stack, PairKind::Bracket) {
             while self.stack.len() > bracket_pos {
                 let (kind, open_span) = self.stack.pop().expect("frame at bracket position");
                 self.diagnostics
