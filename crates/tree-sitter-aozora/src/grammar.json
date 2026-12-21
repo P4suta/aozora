@@ -82,13 +82,14 @@
         "value": 2,
         "content": {
           "type": "PATTERN",
-          "value": "[\\u4E00-\\u9FFF\\u3400-\\u4DBF\\uF900-\\uFAFF\\u3005\\u30F5\\u30F6]+《[^》\\n]+》"
+          "value": "[\\u3005-\\u3007\\u30F6\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF\\u{20000}-\\u{2FFFF}]+《[^》\\n]+》",
+          "flags": "u"
         }
       }
     },
     "text": {
       "type": "PATTERN",
-      "value": "[^\\n《》｜［］＃※]+|[》］＃]"
+      "value": "[^\\n《》｜［］＃※ヵ]+ヵ?|[》］＃ヵ]"
     },
     "newline": {
       "type": "PATTERN",
