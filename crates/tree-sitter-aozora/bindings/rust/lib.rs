@@ -122,6 +122,29 @@ mod tests {
     }
 
     #[test]
+    fn implicit_ruby_covers_only_the_trailing_kanji_run() {
+        for (prefix, ruby) in [
+            ("数ヵ", "所《かしょ》"),
+            ("", "二〇歳《はたち》"),
+            ("", "市ヶ谷《いちがや》"),
+            ("", "仝々〆〇ヶ《よみ》"),
+            ("", "𠮷野《よしの》"),
+        ] {
+            let source = format!("{prefix}{ruby}");
+            let tree = parse(&source);
+            let root = tree.root_node();
+            assert!(!root.has_error());
+            let mut cursor = root.walk();
+            let mut ranges = root
+                .named_children(&mut cursor)
+                .filter(|node| node.kind() == super::kind::IMPLICIT_RUBY)
+                .map(|node| node.byte_range());
+            assert_eq!(ranges.next(), Some(prefix.len()..source.len()));
+            assert_eq!(ranges.next(), None);
+        }
+    }
+
+    #[test]
     fn incremental_edit_reuses_subtree() {
         let initial = "前文\n｜青空《あおぞら》\n後文";
         let mut parser = Parser::new();

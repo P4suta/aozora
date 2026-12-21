@@ -136,15 +136,16 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
         0xff3b, 21,
         0xff5c, 23,
         0x300b, 16,
+        0x30f5, 16,
         0xff03, 16,
         0xff3d, 16,
       );
-      if (lookahead == 0x3005 ||
-          lookahead == 0x30f5 ||
+      if ((0x3005 <= lookahead && lookahead <= 0x3007) ||
           lookahead == 0x30f6 ||
           (0x3400 <= lookahead && lookahead <= 0x4dbf) ||
           (0x4e00 <= lookahead && lookahead <= 0x9fff) ||
-          (0xf900 <= lookahead && lookahead <= 0xfaff)) ADVANCE(17);
+          (0xf900 <= lookahead && lookahead <= 0xfaff) ||
+          (0x20000 <= lookahead && lookahead <= 0x2ffff)) ADVANCE(17);
       if (lookahead != 0) ADVANCE(18);
       END_STATE();
     case 1:
@@ -217,12 +218,13 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
     case 17:
       ACCEPT_TOKEN(sym_text);
       if (lookahead == 0x300a) ADVANCE(7);
-      if (lookahead == 0x3005 ||
-          lookahead == 0x30f5 ||
+      if (lookahead == 0x30f5) ADVANCE(16);
+      if ((0x3005 <= lookahead && lookahead <= 0x3007) ||
           lookahead == 0x30f6 ||
           (0x3400 <= lookahead && lookahead <= 0x4dbf) ||
           (0x4e00 <= lookahead && lookahead <= 0x9fff) ||
-          (0xf900 <= lookahead && lookahead <= 0xfaff)) ADVANCE(17);
+          (0xf900 <= lookahead && lookahead <= 0xfaff) ||
+          (0x20000 <= lookahead && lookahead <= 0x2ffff)) ADVANCE(17);
       if (lookahead != 0 &&
           lookahead != '\n' &&
           lookahead != 0x203b &&
@@ -235,6 +237,7 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
       END_STATE();
     case 18:
       ACCEPT_TOKEN(sym_text);
+      if (lookahead == 0x30f5) ADVANCE(16);
       if (lookahead != 0 &&
           lookahead != '\n' &&
           lookahead != 0x203b &&
