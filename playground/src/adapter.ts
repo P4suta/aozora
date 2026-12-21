@@ -8,6 +8,7 @@ import type {
 import wasmPackage from '../../crates/aozora-wasm/pkg/package.json';
 import type { EngineAwareEditorController } from './editor-controller';
 import { setEditorLocale } from './i18n';
+import { availableWriters } from './pandoc/commands';
 import { createRetryableLoader } from './retryableLoader';
 import { DEFAULT_SAMPLE_ID, SAMPLES } from './samples';
 
@@ -134,11 +135,16 @@ export const aozoraPlaygroundAdapter: PlaygroundAdapter = {
   },
   samples,
   guide,
-  commands: Object.entries(commandLabels).map(([id, label]) => ({
-    id,
-    label,
-    ...(commandShortcuts[id] ? { shortcut: commandShortcuts[id] } : {}),
-  })),
+  get commands() {
+    return [
+      ...Object.entries(commandLabels).map(([id, label]) => ({
+        id,
+        label,
+        ...(commandShortcuts[id] ? { shortcut: commandShortcuts[id] } : {}),
+      })),
+      ...availableWriters(),
+    ];
+  },
   settings: [
     {
       id: 'halfWidthConversion',

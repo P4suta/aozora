@@ -21,6 +21,7 @@ import {
 } from './editor';
 import { aozoraInlayHints } from './editor/inlayHints';
 import { halfToFullWidthFilter } from './editor/onType';
+import { runPandoc } from './pandoc/commands';
 
 export interface EngineAwareEditorController extends EditorController {
   enableEngineFeatures(): void;
@@ -140,6 +141,13 @@ export function createEditor(
       });
     },
     runCommand(commandId: string) {
+      if (commandId.startsWith('aozora.pandoc.')) {
+        return runPandoc(
+          parent.ownerDocument,
+          commandId.slice('aozora.pandoc.'.length),
+          view.state.field(parserStateField, false)?.doc?.toHtml(),
+        );
+      }
       return getWrapCommand(commandId)?.(view) ?? false;
     },
     setSetting(settingId: string, enabled: boolean) {
