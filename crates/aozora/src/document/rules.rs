@@ -1,0 +1,47 @@
+#[cfg(kani)]
+use std::convert::TryFrom;
+
+pub(crate) fn fits(len: usize, limit: usize) -> bool {
+    len <= limit && u32::try_from(len).is_ok()
+}
+
+pub(crate) fn edited_length(len: usize, cut: usize, added: usize, limit: usize) -> Option<usize> {
+    let edited = len.checked_sub(cut)?.checked_add(added)?;
+    (fits(len, limit) && fits(edited, limit)).then_some(edited)
+}
+
+#[cfg(kani)]
+mod proofs {
+    use super::{edited_length, fits};
+
+    #[kani::proof]
+    fn bounded_lengths() {
+        let len: usize = kani::any();
+        let limit: usize = kani::any();
+        let (removed, inserted): (usize, usize) = kani::any();
+        let sanitized: usize = kani::any();
+        let cap = (limit as u128).min(u128::from(u32::MAX));
+        let sum = len as u128 + inserted as u128;
+        let edited = edited_length(len, removed, inserted, limit);
+        assert_eq!(fits(len, limit), len as u128 <= cap);
+        assert_eq!(fits(sanitized, limit), sanitized as u128 <= cap);
+        assert_eq!(
+            edited.is_some(),
+            len as u128 <= cap && removed <= len && sum <= cap + removed as u128
+        );
+        if let Some(result) = edited {
+            assert_eq!(result as u128 + removed as u128, sum);
+        }
+        kani::cover!(edited == Some(u32::MAX as usize));
+        kani::cover!(len == u32::MAX as usize && inserted == 1 && removed == 0 && edited.is_none());
+        kani::cover!(fits(len, limit) && !fits(sanitized, limit));
+    }
+}
+
+#[cfg(kani)]
+mod rejecting_controls {
+    #[kani::proof]
+    fn accept_overflow() {
+        assert!(super::edited_length(u32::MAX as usize, 0, 1, usize::MAX).is_some());
+    }
+}

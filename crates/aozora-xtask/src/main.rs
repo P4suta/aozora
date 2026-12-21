@@ -357,8 +357,9 @@ fn main() {
         Cmd::Trace(args) => trace::dispatch(args),
         Cmd::Deps(args) => deps::dispatch(&args),
         Cmd::Developer(args) => developer::dispatch(args),
-        Cmd::NotationProofs => [proofs::NOTATION, proofs::FORWARD]
-            .into_iter()
+        Cmd::NotationProofs => proofs::notation_subjects()
+            .iter()
+            .copied()
             .try_for_each(|subject| proofs::verify(Path::new("."), subject)),
         Cmd::Fuzz(args) => fuzz::dispatch(args),
         Cmd::Corpus(args) => corpus::dispatch(&args),

@@ -139,7 +139,6 @@ impl Pipeline<Source> {
 }
 
 impl Pipeline<Sanitized> {
-    #[cfg(test)]
     #[must_use]
     pub(crate) fn sanitized_text(&self) -> &str {
         &self.state.sanitized_text
