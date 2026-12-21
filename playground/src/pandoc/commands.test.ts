@@ -19,3 +19,14 @@ it('ignores writer commands without a verified module', async () => {
   expect(runPandoc(doc, 'plain', 'secret')).toBe(false);
   expect(runPandoc(doc, 'pdf', 'secret')).toBe(false);
 });
+
+it('links the Pandoc guide to the verified release', () => {
+  const guide = aozoraPlaygroundAdapter.guide.sections.find(
+    (section) => section.id === 'pandoc-module',
+  );
+  expect(guide?.href).toBe('https://github.com/jgm/pandoc/releases/tag/3.15');
+  for (const locale of ['ja', 'en'] as const) {
+    expect(guide?.body[locale]).toContain('pandoc-3.15-wasm.zip');
+    expect(guide?.body[locale]).toContain('pandoc.wasm');
+  }
+});

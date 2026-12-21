@@ -103,6 +103,15 @@ const guide: PlaygroundGuide = {
       },
       href: 'https://www.aozora.gr.jp/annotation/',
     },
+    {
+      id: 'pandoc-module',
+      title: { ja: 'ブラウザーでの Pandoc 変換', en: 'Pandoc in the browser' },
+      body: {
+        ja: '公式の pandoc-3.15-wasm.zip を展開し、コマンドで pandoc.wasm を選んでから、再度コマンドを開いて保存形式を指定します。',
+        en: 'Extract pandoc.wasm from pandoc-3.15-wasm.zip, load the file from the command palette, then reopen the palette to select an output format.',
+      },
+      href: 'https://github.com/jgm/pandoc/releases/tag/3.15',
+    },
   ],
 };
 
