@@ -407,7 +407,14 @@ fn lower_spans(
     let mut decorated = merge_structured_content(&mut spans, source, alloc);
     let mut out_len = 0;
     for read in 0..spans.len() {
-        let span = spans[read].clone();
+        let mut span = spans[read].clone();
+        if matches!(span.kind, SpanKind::Aozora(Node::Directive(_)))
+            && span.source_span.slice(source) == "［＃縦中横終わり］"
+            && let Some((start, node)) = paired_upright(&spans[..out_len], source, alloc)
+        {
+            span.source_span.start = start;
+            span.kind = SpanKind::Aozora(node);
+        }
         while out_len != 0 {
             let back = &spans[out_len - 1];
             let (bs, be) = (back.source_span.start, back.source_span.end);
@@ -431,6 +438,42 @@ fn lower_spans(
     let mut out = fold_inline_emphasis(spans, source, alloc);
     decorated.extend(decorate_ruby_bases(&mut out, source, alloc.store()));
     (out, decorated)
+}
+
+fn paired_upright(
+    spans: &[ClassifiedSpan],
+    source: &str,
+    alloc: &mut Allocator,
+) -> Option<(u32, Node)> {
+    let mut plan = SegmentPlan::new();
+    let mut has_gaiji = false;
+    for span in spans.iter().rev() {
+        match span.kind {
+            SpanKind::Plain => plan.push(PlannedSegment::Text(span.source_span)),
+            SpanKind::Aozora(Node::Gaiji(gaiji)) => {
+                has_gaiji = true;
+                plan.push(PlannedSegment::Ready(Segment::Gaiji(gaiji)));
+            }
+            SpanKind::Aozora(Node::Directive(_))
+                if has_gaiji && span.source_span.slice(source) == "［＃縦中横］" =>
+            {
+                plan.reverse();
+                let segments = materialize_segments(&plan, source, alloc);
+                let target = alloc.content_segments(&segments);
+                let node = alloc.forward_format(
+                    ForwardAttr::CombineUpright,
+                    target,
+                    ForwardOrigin::SelfContained,
+                );
+                return Some((span.source_span.start, node));
+            }
+            SpanKind::Aozora(node) if node_is_content_segment(node) => {
+                plan.push(PlannedSegment::Ready(Segment::Node(node)));
+            }
+            _ => return None,
+        }
+    }
+    None
 }
 
 fn merge_structured_content(
@@ -1089,6 +1132,37 @@ mod tests {
             store: Allocator::new().into_store(),
             links: Vec::new(),
             diagnostics: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn paired_upright_requires_gaiji_on_the_same_line() {
+        let source = "［＃縦中横］（※［＃ローマ数字1、1-13-21］）［＃縦中横終わり］";
+        let snapshot = crate::parse(source).expect("valid source").snapshot();
+        let saved = snapshot.to_source();
+        assert_eq!(saved, source.replace("ローマ数字1", "「ローマ数字1」"));
+        for view in [
+            snapshot,
+            crate::parse(saved).expect("valid source").snapshot(),
+        ] {
+            assert!(view.diagnostics().is_empty());
+            let node = view.nodes().first().expect("upright text");
+            assert_eq!(node.kind(), crate::NodeKind::CombineUpright);
+            assert_eq!(view.slice(node.span()), Some(view.source()));
+            assert_eq!(view.gaiji_resolutions().len(), 1);
+            assert!(view.to_html().contains(concat!(
+                r#"<span class="aozora-combine-upright">（"#,
+                r#"<span class="aozora-gaiji" data-codepoint="U+2160">Ⅰ</span>）</span>"#
+            )));
+        }
+        for raw in [
+            "［＃縦中横］12［＃縦中横終わり］",
+            "［＃縦中横］※［＃「一」、1-13-21］",
+            "［＃縦中横］※［＃「一」、1-13-21］\n［＃縦中横終わり］",
+        ] {
+            let view = crate::parse(raw).expect("valid source").snapshot();
+            assert_eq!(view.to_source(), raw);
+            assert!(!view.to_html().contains("aozora-combine-upright"));
         }
     }
 

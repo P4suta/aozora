@@ -443,6 +443,11 @@ fn ruby_needs_bar(base_run: &[Content], predecessor: RubyPredecessor, store: &No
 }
 
 fn emit_format<W: Write>(f: &ForwardFormat, store: &NodeStore, out: &mut W) -> fmt::Result {
+    if f.attr == ForwardAttr::CombineUpright && f.origin == ForwardOrigin::SelfContained {
+        out.write_str("［＃縦中横］")?;
+        emit_content_range(f.target, store, out)?;
+        return out.write_str("［＃縦中横終わり］");
+    }
     if matches!(f.origin, ForwardOrigin::Reclaimed | ForwardOrigin::Detached) {
         if matches!(f.payload, ForwardPayload::QuotedTarget(_)) {
             emit_content_range(f.target, store, out)?;
