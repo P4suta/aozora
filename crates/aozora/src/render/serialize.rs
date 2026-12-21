@@ -160,9 +160,7 @@ struct SerializeSink<'a, W: Write> {
 impl<W: Write> WalkSink for SerializeSink<'_, W> {
     fn on_text(&mut self, text: &str) -> fmt::Result {
         self.out.write_str(text)?;
-        if let Some(ch) = text.chars().next_back() {
-            self.predecessor = RubyPredecessor::from_char(ch);
-        }
+        self.predecessor = self.predecessor.after_text(text);
         Ok(())
     }
 
@@ -212,6 +210,16 @@ struct EmitContext {
 }
 
 impl RubyPredecessor {
+    fn after_text(self, text: &str) -> Self {
+        let (previous, line) = text
+            .rsplit_once('\n')
+            .map_or((self, text), |(_, tail)| (Self::Boundary, tail));
+        if previous == Self::Bar || line.contains('｜') {
+            return Self::Bar;
+        }
+        line.chars().next_back().map_or(previous, Self::from_char)
+    }
+
     fn from_char(ch: char) -> Self {
         if ch == '｜' {
             Self::Bar
@@ -898,6 +906,29 @@ mod tests {
     fn different_text_class_before_ruby_does_not_force_a_bar() {
         let source = "あ字《じ》";
         assert_eq!(serialize(&lex(source)), source);
+    }
+
+    #[test]
+    fn ruby_marker_preserves_scope_after_a_literal_bar() {
+        for (source, expected) in [
+            ("｜A｜漢《かん》", "｜A｜漢《かん》"),
+            ("｜A、｜漢《かん》", "｜A、｜漢《かん》"),
+            ("A｜漢《かん》", "A漢《かん》"),
+            ("｜A\nB｜漢《かん》", "｜A\nB漢《かん》"),
+            ("｜A｜漢《かん》｜字《じ》", "｜A｜漢《かん》字《じ》"),
+        ] {
+            let before = crate::parse(source).expect("valid source").snapshot();
+            let ruby = before.nodes().first().expect("ruby node");
+            assert_eq!(before.slice(ruby.span()), Some("｜漢《かん》"));
+            assert!(before.diagnostics().is_empty(), "{source:?}");
+            let saved = before.to_source();
+            let after = crate::parse(saved.as_str())
+                .expect("valid output")
+                .snapshot();
+            assert_eq!(after.to_html(), before.to_html(), "{source:?}");
+            assert_eq!(saved, expected, "{source:?}");
+            assert_eq!(after.to_source(), saved, "{source:?}");
+        }
     }
 
     #[test]
