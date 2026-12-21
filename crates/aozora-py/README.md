@@ -27,3 +27,5 @@ The package is typed, and every method carries its documentation, so
 - [The notation](https://p4suta.github.io/aozora-notation-spec/)
 
 Apache-2.0 OR MIT, at your option.
+
+See the [project contacts](https://github.com/P4suta/aozora#contact) for bug reports, feature requests, and private inquiries.
