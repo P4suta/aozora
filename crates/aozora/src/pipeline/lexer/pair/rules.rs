@@ -9,18 +9,21 @@ pub(crate) fn nearest_bracket<K: Eq + Copy, S>(stack: &[(K, S)], bracket: K) -> 
     None
 }
 
-pub(crate) fn retained_depth<K: Eq + Copy, S>(stack: &[(K, S)], bracket: K) -> usize {
-    stack
-        .iter()
-        .position(|(kind, _)| *kind == bracket)
-        .unwrap_or(stack.len())
+pub(crate) fn unclosed_frame_count<K: Eq + Copy, S>(mut stack: &[(K, S)], bracket: K) -> usize {
+    while let [(kind, _), rest @ ..] = stack {
+        if *kind == bracket {
+            return stack.len();
+        }
+        stack = rest;
+    }
+    0
 }
 
 /// `mutants::skip` applies because host tests omit Kani proofs.
 #[cfg(kani)]
 #[cfg_attr(test, mutants::skip)]
 mod proofs {
-    use super::{nearest_bracket, retained_depth};
+    use super::{nearest_bracket, unclosed_frame_count};
 
     #[kani::proof]
     #[kani::unwind(9)]
@@ -31,8 +34,9 @@ mod proofs {
         kani::assume(len <= frames.len());
         let stack = &frames[..len];
         let nearest = nearest_bracket(stack, true);
-        let retained = retained_depth(stack, true);
-        assert!(retained <= len);
+        let unclosed = unclosed_frame_count(stack, true);
+        assert!(unclosed <= len);
+        let retained = len - unclosed;
         assert!(retained == len || stack[retained].0);
         if let Some(index) = nearest {
             assert!(index < len && stack[index].0);
@@ -55,7 +59,7 @@ mod proofs {
 #[cfg(kani)]
 #[cfg_attr(test, mutants::skip)]
 mod rejecting_controls {
-    use super::{nearest_bracket, retained_depth};
+    use super::{nearest_bracket, unclosed_frame_count};
 
     #[kani::proof]
     #[kani::unwind(4)]
@@ -68,7 +72,7 @@ mod rejecting_controls {
     #[kani::unwind(4)]
     fn keep_bracket_across_newline() {
         let stack = [(false, ()), (true, ()), (true, ())];
-        assert!(retained_depth(&stack, true) == 2);
+        assert!(unclosed_frame_count(&stack, true) == 1);
     }
 }
 
@@ -76,15 +80,15 @@ mod rejecting_controls {
 mod tests {
     use std::array;
 
-    use super::retained_depth;
+    use super::unclosed_frame_count;
 
     #[test]
-    fn newline_retains_exactly_the_frames_before_the_first_bracket() {
+    fn newline_unwinds_every_frame_from_the_first_bracket() {
         for mask in 0..=u8::MAX {
             let stack = array::from_fn::<_, 8, _>(|index| (mask & (1 << index) != 0, ()));
             for len in 0..=stack.len() {
-                let expected = (mask.trailing_zeros() as usize).min(len);
-                assert_eq!(retained_depth(&stack[..len], true), expected);
+                let expected = len.saturating_sub(mask.trailing_zeros() as usize);
+                assert_eq!(unclosed_frame_count(&stack[..len], true), expected);
             }
         }
     }

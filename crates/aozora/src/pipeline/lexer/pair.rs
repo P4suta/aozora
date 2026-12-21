@@ -165,8 +165,7 @@ where
 
     // ADR-0030 ends stray brackets at newlines to keep malformed directives within one line.
     fn newline_event(&mut self, pos: u32) -> PairEvent {
-        let retained = rules::retained_depth(&self.stack, PairKind::Bracket);
-        while self.stack.len() > retained {
+        for _ in 0..rules::unclosed_frame_count(&self.stack, PairKind::Bracket) {
             let (kind, open_span) = self.stack.pop().expect("frame at bracket position");
             self.diagnostics
                 .push(Diagnostic::unclosed_bracket(open_span, kind));
