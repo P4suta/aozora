@@ -15,10 +15,11 @@ The [text corpus](https://github.com/P4suta/aozorabunko_text/tree/2829114397cedb
 
 ## Decision
 
-Under §6.3, fold matching markers around inline content with a gaiji on one line into a single `combineUpright` node.
+Under [§6.3](https://github.com/P4suta/aozora-notation-spec/blob/4c39cf53858e26847e86dcbbdd6c9d24200e00be/src/notation/tate-chu-yoko.md), fold same-line pairs into `combineUpright` only when the range directly contains a `gaiji-ref`.
+Exclude annotations without `※` and gaiji nested in ruby.
 Keep the paired spelling when saving.
-Preserve unmatched markers and ranges without gaiji as ordinary directives.
-The line boundary limits the effect of a missing close during editing.
+Keep other markers as ordinary directives.
+Line boundaries limit recovery during editing.
 
 ## Alternatives
 
@@ -33,4 +34,5 @@ Revisit the restriction if the guide defines paired text without gaiji or across
 ## Confirmation
 
 Check the example's original span, rendered gaiji, and saved spelling after reparsing.
-Check that a newline or missing marker prevents the fold.
+Check that a newline, missing marker, or gaiji confined to a ruby base prevents the fold.
+Check that unique references still style enclosed ruby bases.
