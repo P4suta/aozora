@@ -23,6 +23,8 @@ editing.
 - [Notation specification](https://p4suta.github.io/aozora-notation-spec/)
 - [Playground](https://p4suta.github.io/aozora/playground/) — try it in the browser
 
+See the [project contacts](https://github.com/P4suta/aozora#contact) for bug reports, feature requests, and private inquiries.
+
 ## License
 
 Apache-2.0 OR MIT, at your option.
