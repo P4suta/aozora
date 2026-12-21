@@ -1,5 +1,6 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, it } from 'vitest';
+import { aozoraPlaygroundAdapter } from './adapter';
 import * as controller from './editor-controller';
 
 async function testDocument(): Promise<Document> {
@@ -82,4 +83,15 @@ it('saves the source for local Pandoc without a ready renderer', async () => {
   expect(await controller.publication('txt', doc, source).text()).toBe(source);
   expect(controller.exportDocument('epub', doc, source)).toBe(false);
   expect(controller.exportDocument('pdf', doc, source)).toBe(false);
+});
+
+it('explains how to convert the downloaded file with local Pandoc', () => {
+  const section = aozoraPlaygroundAdapter.guide.sections.find(
+    (item) => item.id === 'pandoc',
+  );
+  expect(section?.example).toBe(
+    'aozora pandoc --to html aozora.txt > book.html',
+  );
+  expect(section?.body.en).toContain('locally');
+  expect(section?.body.ja).toContain('端末');
 });

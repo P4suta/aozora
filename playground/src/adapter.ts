@@ -94,6 +94,23 @@ const guide: PlaygroundGuide = {
       },
     },
     {
+      id: 'exports',
+      title: { ja: '文書の保存', en: 'Save documents' },
+      body: {
+        ja: 'コマンドで LaTeX や EPUB を保存し、PDF は印刷画面で選びます。',
+        en: 'Use commands to save LaTeX or EPUB files, or choose PDF in the print dialog.',
+      },
+    },
+    {
+      id: 'pandoc',
+      title: { ja: 'Pandoc での変換', en: 'Local Pandoc conversion' },
+      body: {
+        ja: '「Pandoc 用に原文を保存」で保存し、端末で aozora と Pandoc を使って変換します。',
+        en: 'Choose Save source for Pandoc and run the command locally with aozora and Pandoc installed.',
+      },
+      example: 'aozora pandoc --to html aozora.txt > book.html',
+    },
+    {
       id: 'official',
       title: { ja: '公式注記一覧', en: 'Official annotation list' },
       body: {
