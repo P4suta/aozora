@@ -1,7 +1,7 @@
 {
   "implementation": "tree-sitter",
-  "total": 131,
-  "passed": 131,
+  "total": 133,
+  "passed": 133,
   "failed": 0,
   "by_level": {
     "may": {
@@ -10,8 +10,8 @@
       "failed": 0
     },
     "must": {
-      "total": 34,
-      "passed": 34,
+      "total": 36,
+      "passed": 36,
       "failed": 0
     },
     "should": {
@@ -806,6 +806,13 @@
       "message": null
     },
     {
+      "case": "ruby_ichigaya",
+      "feature": "ruby",
+      "level": "must",
+      "passed": true,
+      "message": null
+    },
+    {
       "case": "ruby_implicit",
       "feature": "ruby",
       "level": "must",
@@ -891,6 +898,13 @@
     },
     {
       "case": "tate_chu_yoko_found",
+      "feature": "tate_chu_yoko",
+      "level": "must",
+      "passed": true,
+      "message": null
+    },
+    {
+      "case": "tate_chu_yoko_gaiji",
       "feature": "tate_chu_yoko",
       "level": "must",
       "passed": true,

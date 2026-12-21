@@ -1,0 +1,1 @@
+(document (slug) (text) (gaiji) (text) (slug) (newline))
