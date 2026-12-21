@@ -565,6 +565,30 @@ struct VectorExpected {
     diagnostics: Option<Vec<ExpectedDiagnostic>>,
 }
 
+impl VectorExpected {
+    fn validate(&self, level: Level) -> Result<(), String> {
+        let projections = [
+            ("serialize", self.serialize.is_some()),
+            ("nodes", self.nodes.is_some()),
+            ("pairs", self.pairs.is_some()),
+            ("diagnostics", self.diagnostics.is_some()),
+        ];
+        if level == Level::Must {
+            let missing = projections
+                .into_iter()
+                .filter_map(|(name, present)| (!present).then_some(name))
+                .collect::<Vec<_>>()
+                .join(", ");
+            if !missing.is_empty() {
+                return Err(format!("missing required projections: {missing}"));
+            }
+        } else if self.html.is_none() && !projections.iter().any(|&(_, present)| present) {
+            return Err("no projections to compare".to_owned());
+        }
+        Ok(())
+    }
+}
+
 #[derive(Deserialize)]
 struct ExpectedDiagnostic {
     code: String,
@@ -603,18 +627,17 @@ fn run_vectors() -> Result<(), String> {
             .map_err(|err| format!("read {}: {err}", vector_path.display()))?;
         let vector: Vector = serde_json::from_str(&raw)
             .map_err(|err| format!("parse {}: {err}", vector_path.display()))?;
-        let level = Level::parse(&vector.meta.level)?;
         total += 1;
 
-        let mismatches =
-            compare_vector(&vector).map_err(|err| format!("{}: {err}", vector.name))?;
+        let mismatches = compare_vector(&vector).unwrap_or_else(|err| vec![err]);
         if mismatches.is_empty() {
             continue;
         }
         let detail = mismatches.join(", ");
         failed += 1;
         eprintln!(
-            "  FAIL  [{level:?} {feature}] {name}: {detail}",
+            "  FAIL  [{level} {feature}] {name}: {detail}",
+            level = vector.meta.level,
             feature = vector.meta.feature,
             name = vector.name,
         );
@@ -624,7 +647,7 @@ fn run_vectors() -> Result<(), String> {
 
     if failed > 0 {
         return Err(format!(
-            "conformance vectors: {failed} vector projection(s) diverge from the specification"
+            "conformance vectors: {failed} vector(s) failed checks"
         ));
     }
     Ok(())
@@ -660,34 +683,40 @@ fn checked_snapshot(source: &str) -> Result<(aozora::Snapshot, Vec<ActualDiagnos
 }
 
 fn compare_vector(vector: &Vector) -> Result<Vec<String>, String> {
+    let level = Level::parse(&vector.meta.level)?;
+    vector.expected.validate(level)?;
+    let scope = match level {
+        Level::Must => "specification",
+        Level::Should | Level::May => "repository",
+    };
     let (tree, actual_diagnostics) = checked_snapshot(&vector.source)?;
     let mut mismatches = Vec::new();
 
     if let Some(expected) = vector.expected.serialize.as_ref() {
         if tree.to_source() != *expected {
-            mismatches.push("serialize".to_owned());
+            mismatches.push(format!("{scope}: serialize"));
         }
         let (reparsed, _) = checked_snapshot(expected)?;
         if reparsed.to_source() != *expected {
-            mismatches.push("serialize-fixed-point".to_owned());
+            mismatches.push("repository: serialize-fixed-point".to_owned());
         }
     }
     if let Some(expected) = &vector.expected.nodes {
         let actual = Value::Array(wire_data(&nodes(&tree))?);
-        mismatches.extend((actual != *expected).then(|| "nodes".to_owned()));
+        mismatches.extend((actual != *expected).then(|| format!("{scope}: nodes")));
     }
     if let Some(expected) = &vector.expected.pairs {
         let actual = Value::Array(wire_data(&pairs(&tree))?);
-        mismatches.extend((actual != *expected).then(|| "pairs".to_owned()));
+        mismatches.extend((actual != *expected).then(|| format!("{scope}: pairs")));
     }
     if let Some(expected) = &vector.expected.diagnostics
         && !diagnostics_match(expected, &actual_diagnostics)
     {
-        mismatches.push("diagnostics".to_owned());
+        mismatches.push(format!("{scope}: diagnostics"));
     }
 
     if let Some(expected) = vector.expected.html.as_ref() {
-        mismatches.extend((tree.to_html() != *expected).then(|| "html".to_owned()));
+        mismatches.extend((tree.to_html() != *expected).then(|| "repository: html".to_owned()));
     }
 
     Ok(mismatches)
@@ -1017,7 +1046,7 @@ mod tests {
             name: "v".to_owned(),
             meta: VectorMeta {
                 feature: "f".to_owned(),
-                level: "must".to_owned(),
+                level: "should".to_owned(),
             },
             source: source.to_owned(),
             expected,
@@ -1035,18 +1064,46 @@ mod tests {
     }
 
     #[test]
-    fn compare_vector_no_expectations_is_no_mismatch() {
-        let v = vector("plain text", empty_expected());
-        let mismatches = compare_vector(&v).expect("compare runs");
-        assert!(mismatches.is_empty(), "nothing pinned → no diff");
+    fn compare_vector_requires_projections_by_level() {
+        let mut v = vector("x", empty_expected());
+        for level in ["should", "may", "must"] {
+            level.clone_into(&mut v.meta.level);
+            let err = compare_vector(&v).expect_err("empty vector");
+            assert!(err.contains("projections"), "{level}: {err}");
+        }
+
+        let required = serde_json::json!({
+            "serialize": "x", "nodes": [], "pairs": [], "diagnostics": []
+        });
+        for key in ["serialize", "nodes", "pairs", "diagnostics"] {
+            let mut incomplete = required.clone();
+            incomplete.as_object_mut().expect("map").remove(key);
+            v.expected = serde_json::from_value(incomplete).expect("partial projections");
+            assert!(err_of(compare_vector(&v)).contains(key), "missing {key}");
+        }
+
+        v.expected = serde_json::from_value(required).expect("explicit empty arrays");
+        assert_eq!(
+            compare_vector(&v).expect("complete vector"),
+            Vec::<String>::new()
+        );
+        v.expected.html = Some(String::new());
+        v.source = "字《じ》".to_owned();
+        assert_eq!(
+            compare_vector(&v).expect("non-empty projections"),
+            [
+                "specification: serialize",
+                "specification: nodes",
+                "specification: pairs",
+                "repository: html"
+            ]
+        );
     }
 
     #[test]
     fn compare_vector_matching_serialize_passes() {
-        let doc = aozora::parse("plain text".to_owned()).expect("source fits parser span limit");
-        let expected_serialize = doc.snapshot().to_source();
         let mut exp = empty_expected();
-        exp.serialize = Some(expected_serialize);
+        exp.serialize = Some("plain text".to_owned());
         let v = vector("plain text", exp);
         let mismatches = compare_vector(&v).expect("compare runs");
         assert!(
@@ -1061,10 +1118,7 @@ mod tests {
         exp.serialize = Some("definitely-not-the-real-serialization".to_owned());
         let v = vector("plain text", exp);
         let mismatches = compare_vector(&v).expect("compare runs");
-        assert!(
-            mismatches.contains(&"serialize".to_owned()),
-            "serialize drift flagged: {mismatches:?}"
-        );
+        assert_eq!(mismatches, ["repository: serialize"]);
     }
 
     #[test]
@@ -1073,7 +1127,7 @@ mod tests {
         exp.html = Some("<not-the-real-html/>".to_owned());
         let v = vector("plain text", exp);
         let mismatches = compare_vector(&v).expect("compare runs");
-        assert!(mismatches.contains(&"html".to_owned()));
+        assert_eq!(mismatches, ["repository: html"]);
     }
 
     #[test]
