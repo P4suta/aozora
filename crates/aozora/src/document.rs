@@ -2748,6 +2748,7 @@ mod tests {
             ("数ヶ所《かしょ》", "", "数ヶ所", "かしょ"),
             ("数｜ヶ所《かしょ》", "数", "ヶ所", "かしょ"),
             ("数ヵ所《かしょ》", "数ヵ", "所", "かしょ"),
+            ("アヵナ《よみ》", "", "アヵナ", "よみ"),
             ("一〇《X》", "", "一〇", "X"),
         ] {
             let original = parse(source).expect("valid source").snapshot();
@@ -2773,7 +2774,7 @@ mod tests {
 
     #[test]
     fn snapshot_separates_literal_markup_from_semantic_nodes() {
-        let snapshot = Document::new("｜青梅《おうめ》 六ヵ《むつか》 ｜ ［＃閉じない").snapshot();
+        let snapshot = Document::new("｜青梅《おうめ》 ・《点》 ｜ ［＃閉じない").snapshot();
         let literal = snapshot.literal_markup();
         assert_eq!(literal.len(), 3);
         assert_eq!(literal[0].kind(), LiteralMarkupKind::RubyDelimiters);

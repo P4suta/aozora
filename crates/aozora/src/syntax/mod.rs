@@ -124,7 +124,7 @@ pub(crate) const fn ruby_base_class(ch: char) -> Option<RubyBaseClass> {
     Some(match ch {
         ch if rules::is_kanji(ch as u32) => RubyBaseClass::Kanji,
         '\u{3041}'..='\u{3096}' | '\u{309D}'..='\u{309E}' => RubyBaseClass::Hiragana,
-        '\u{30A1}'..='\u{30F4}' | '\u{30F7}'..='\u{30FA}' | '\u{30FC}'..='\u{30FE}' => {
+        '\u{30A1}'..='\u{30F5}' | '\u{30F7}'..='\u{30FA}' | '\u{30FC}'..='\u{30FE}' => {
             RubyBaseClass::Katakana
         }
         'A'..='Z'
@@ -335,6 +335,7 @@ mod tests {
             ('あ', Hiragana),
             ('\u{30A1}', Katakana),
             ('\u{30F4}', Katakana),
+            ('ヵ', Katakana),
             ('\u{30F7}', Katakana),
             ('\u{30FA}', Katakana),
             ('\u{30FC}', Katakana),
@@ -367,7 +368,7 @@ mod tests {
             );
         }
         let none_cases: &[char] = &[
-            'ヵ', '・', '\u{33FF}', '\u{3040}', '\u{3097}', '\u{30FF}', '\u{0390}', '\u{03AA}',
+            '・', '\u{33FF}', '\u{3040}', '\u{3097}', '\u{30FF}', '\u{0390}', '\u{03AA}',
             '\u{03CA}', ' ', '5', '。',
         ];
         for &ch in none_cases {
