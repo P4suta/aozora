@@ -116,6 +116,24 @@ test.describe('desktop authoring workspace', () => {
     await expect.poll(() => editor.evaluate((e) => e.scrollTop)).toBe(0);
   });
 
+  test('keeps undo and redo across successive reloads', async ({ page }) => {
+    const editor = page.locator('.cm-content');
+    const draft = '雨《あめ》の朝';
+    await replaceEditor(page, draft);
+    await expect(editor).toHaveText(draft);
+    await page.reload();
+    await expect(editor).toHaveText(draft);
+    await editor.click();
+    await page.keyboard.press('ControlOrMeta+Z');
+    await expect(editor).not.toHaveText(draft);
+    await page.reload();
+    await expect(editor).toBeVisible();
+    await editor.click();
+    await page.keyboard.press('ControlOrMeta+Shift+Z');
+    await expect(editor).toHaveText(draft);
+    expect(new URL(page.url()).hash).toBe('');
+  });
+
   test('restores both documents and shares only the active text', async ({
     page,
   }) => {

@@ -1,6 +1,24 @@
 import { expect, it } from 'vitest';
 import * as storage from './storage';
 
+it('keeps editing available when the browser blocks history', () => {
+  const access = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    get() {
+      throw new Error('Storage is blocked');
+    },
+  });
+  try {
+    const session = storage.editorHistory('aozora', 0);
+    expect(() => session.save({ doc: 'draft' })).not.toThrow();
+    expect(session.read('draft')).toBeNull();
+  } finally {
+    if (access) Object.defineProperty(globalThis, 'sessionStorage', access);
+    else Reflect.deleteProperty(globalThis, 'sessionStorage');
+  }
+});
+
 it('isolates undo history by product, document and source', () => {
   const original = Object.getOwnPropertyDescriptor(
     globalThis,
