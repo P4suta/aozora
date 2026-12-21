@@ -165,7 +165,7 @@ test.describe('desktop authoring workspace', () => {
       'ゆき',
     );
     for (const [label, extension] of [
-      [/Pandoc/, 'txt'],
+      [/^Save source for Pandoc$/, 'txt'],
       [/LaTeX/, 'tex'],
       [/EPUB/, 'epub'],
     ] as const) {

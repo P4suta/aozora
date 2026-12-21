@@ -34,6 +34,11 @@ it('links the Pandoc guide to the verified release', () => {
 it('offers both the source download and the local Pandoc module', () => {
   const ids = aozoraPlaygroundAdapter.commands.map(({ id }) => id);
   expect(ids).toContain('aozora.export.txt');
+  expect(
+    aozoraPlaygroundAdapter.commands.filter(
+      ({ label }) => label.en === 'Save source for Pandoc',
+    ),
+  ).toHaveLength(1);
   expect(ids).toContain('aozora.pandoc.choose');
   expect(ids.includes('aozora.export.pdf')).toBe(
     typeof globalThis.print === 'function',
