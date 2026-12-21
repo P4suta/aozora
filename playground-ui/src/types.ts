@@ -98,6 +98,10 @@ export interface AnalyzeContext {
 }
 
 export interface PlaygroundAdapter {
+  readonly archive?: {
+    readonly url: string;
+    read(input: File | string, chapter?: boolean): Promise<string>;
+  };
   readonly product: PlaygroundProduct;
   readonly samples: readonly PlaygroundSample[];
   readonly guide: PlaygroundGuide;

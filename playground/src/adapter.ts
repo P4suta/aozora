@@ -9,7 +9,7 @@ import wasmPackage from '../../crates/aozora-wasm/pkg/package.json';
 import type { EngineAwareEditorController } from './editor-controller';
 import { setEditorLocale } from './i18n';
 import { createRetryableLoader } from './retryableLoader';
-import { DEFAULT_SAMPLE_ID, SAMPLES } from './samples';
+import { DEFAULT_SAMPLE_ID, readWork, SAMPLES, WORK_URL } from './samples';
 
 type EngineModule = typeof import('./adapter-engine');
 type EditorModule = typeof import('./editor-controller');
@@ -133,6 +133,7 @@ export const aozoraPlaygroundAdapter: PlaygroundAdapter = {
     engineVersion: wasmPackage.version,
   },
   samples,
+  archive: { url: WORK_URL, read: readWork },
   guide,
   commands: Object.entries(commandLabels).map(([id, label]) => ({
     id,

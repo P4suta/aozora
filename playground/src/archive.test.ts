@@ -2,6 +2,34 @@ import { zipSync } from 'fflate';
 import { expect, it } from 'vitest';
 import * as samples from './samples';
 
+it('only loads the bundled archive for the official link', async () => {
+  const url =
+    'https://www.aozora.gr.jp/cards/000363/files/56656_ruby_74439.zip';
+  const titleAndHeadings = atob(
+    'jd+CxpSxCoFtgZSCVo6aibqCsIFuiOqBbYGUgXWI6oF2gs2Shoypj2+CtYFuCoFtgZSCVo6aibqCsIFuk/GBbYGUgXWT8YF2gs2Shoypj2+CtYFu',
+  );
+  const text = Uint8Array.from(titleAndHeadings, (c) => c.charCodeAt(0));
+  const loads: RequestInit[] = [];
+  const get = async (asset: URL, options: RequestInit) => {
+    expect(asset.href).not.toBe(url);
+    loads.push(options);
+    return new Response(new Uint8Array(zipSync({ 'book.txt': text })));
+  };
+  const chapter = await samples.readWork?.(url, true, get);
+  expect(chapter?.startsWith('罪と罰')).toBe(true);
+  expect(chapter).toContain('［＃７字下げ］一［＃「一」は中見出し］');
+  expect(chapter).not.toContain('［＃７字下げ］二［＃「二」は中見出し］');
+  await expect(samples.readWork(`${url}?other`, false, get)).rejects.toThrow();
+  expect(loads).toEqual([
+    {
+      credentials: 'omit',
+      mode: 'same-origin',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    },
+  ]);
+});
+
 it('reads one bounded Shift_JIS text from a ZIP archive', async () => {
   const text = Uint8Array.of(0x82, 0xa0);
   const archive = zipSync({ 'book.txt': text, 'image.png': text });
