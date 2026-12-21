@@ -116,6 +116,23 @@ theorem unwind_outermost (xs nested : List Frame) (pos : Nat)
   simp only [newline, List.append_assoc, List.takeWhile_append_of_pos outer]
   simp [ordinary]
 
+def kinds : List Kind := [.bracket, .ruby, .angleQuote, .tortoise, .quote]
+
+theorem all_kinds (k : Kind) : k ∈ kinds := by cases k <;> decide
+
+def stacks : Nat → List (List Frame)
+  | 0 => [[]]
+  | n + 1 => (stacks n).flatMap fun xs => kinds.map fun k => xs ++ [(k, n)]
+
+def transitions : IO Unit := do
+  for depth in [:4] do
+    for stack in stacks depth do
+      for k in kinds do
+        match close k stack with
+        | some (pos, rest) => IO.println s!"{pos + 1} {rest.length}"
+        | none => IO.println s!"0 {stack.length}"
+      IO.println s!"0 {(newline stack).length}"
+
 end PairStream
 
 theorem forward_window (prior rest : List UInt8) (start size : Nat)
@@ -272,7 +289,10 @@ theorem snapshots (state : α × List α) (operations : List (List (Operation α
 
 end Document
 
-def main : IO Unit := do
+def main (args : List String) : IO Unit := do
+  if args == ["pairs"] then
+    return ← PairStream.transitions
+  unless args.isEmpty do throw (IO.userError "unexpected notation model argument")
   for external in [false, true] do
     for base in bases do
       for prev in predecessors do
@@ -280,7 +300,7 @@ def main : IO Unit := do
 
 run_cmd do
   for name in [``covers, ``trailing_maximal, ``safe_omission,
-      ``unclassified_omission, ``adjacent_gaiji, ``PairStream.close_top,
+      ``unclassified_omission, ``adjacent_gaiji, ``PairStream.all_kinds, ``PairStream.close_top,
       ``PairStream.mismatch, ``PairStream.close_nearest, ``PairStream.unwind_outermost,
       ``forward_window, ``Source.utf8_boundary, ``Source.utf8_progress,
       ``Source.recovery_lossless, ``Source.normalization_preserves,
