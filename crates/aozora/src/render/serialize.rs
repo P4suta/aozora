@@ -46,16 +46,26 @@ pub enum DirectiveNormalization {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SerializeOptions {
-    pub(crate) directives: DirectiveNormalization,
+    directives: DirectiveNormalization,
 }
 
 impl SerializeOptions {
     /// Select how to normalize directives.
+    /// Saving limits `Degraded` to `Canonical` because lossy reductions only apply to HTML.
     #[must_use]
     pub fn directives(mut self, level: DirectiveNormalization) -> Self {
-        self.directives = level;
+        self.directives = match level {
+            DirectiveNormalization::Off => DirectiveNormalization::Off,
+            DirectiveNormalization::Canonical | DirectiveNormalization::Degraded => {
+                DirectiveNormalization::Canonical
+            }
+        };
         self
     }
+}
+
+pub(super) fn source_for_render(out: &LexOutput, directives: DirectiveNormalization) -> String {
+    serialize_with(out, SerializeOptions { directives })
 }
 
 #[must_use]

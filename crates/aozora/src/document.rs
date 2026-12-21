@@ -1526,7 +1526,7 @@ impl Snapshot {
     #[must_use]
     pub fn to_source_with(&self, options: SerializeOptions) -> String {
         if should_recover_verbatim(
-            options.directives == DirectiveNormalization::Off,
+            options == SerializeOptions::default(),
             requires_verbatim_recovery(&self.state.output),
         ) {
             self.source().to_owned()
@@ -2623,6 +2623,27 @@ mod tests {
             snapshot.replacement_edits(marker, "蒼天［＃「蒼天」に傍点］"),
             Err(EditError::Unverifiable)
         );
+    }
+
+    #[test]
+    fn degraded_rendering_cannot_rewrite_saved_source() {
+        use crate::syntax::degraded::DEGRADED_SAMPLES;
+
+        let source = "甲［＃「甲」は縦中横、行右小書き］";
+        let view = parse(source).expect("valid source").snapshot();
+        let mode = DirectiveNormalization::Degraded;
+        assert!(
+            view.to_html_with(RenderOptions::default().directives(mode))
+                .contains("aozora-combine-upright")
+        );
+        for body in DEGRADED_SAMPLES {
+            let text = format!("甲［＃{body}］");
+            let snapshot = parse(text.as_str()).expect("valid source").snapshot();
+            assert_eq!(
+                snapshot.to_source_with(SerializeOptions::default().directives(mode)),
+                text
+            );
+        }
     }
 
     #[test]
