@@ -458,10 +458,16 @@ jobs:
           "$llvm_profdata" show --all-functions --counts "$profile_data" |
             grep -E 'Functions shown: [1-9]' >/dev/null
 
-          unset LLVM_PROFILE_FILE
-          export RUSTFLAGS="-Cprofile-use=$profile_data -Cllvm-args=-pgo-warn-missing-function"
-          cargo auditable build --locked --profile dist \
-            --target "$TARGET" --package aozora-cli
+          unset LLVM_PROFILE_FILE RUSTFLAGS
+          if [[ "$TARGET" == x86_64-unknown-linux-gnu ]]; then
+            cargo auditable rustc --locked --profile dist \
+              --target "$TARGET" --package aozora-cli --bin aozora -- \
+              "-Cprofile-use=$profile_data" -Cllvm-args=-pgo-warn-missing-function
+          else
+            RUSTFLAGS="-Cprofile-use=$profile_data -Cllvm-args=-pgo-warn-missing-function" \
+              cargo auditable build --locked --profile dist \
+                --target "$TARGET" --package aozora-cli
+          fi
           if "$llvm_readobj" --sections "$binary" |
               grep -E '(__llvm_prf|\.lprf)' >/dev/null; then
             echo "::error title=PGO::final CLI is still profile-instrumented"
