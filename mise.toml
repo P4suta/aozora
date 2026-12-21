@@ -4,7 +4,7 @@ lockfile = true
 
 [tools]
 rust = [
-  { version = "1.99.1", profile = "minimal", components = [
+  { version = "1.100.1", profile = "minimal", components = [
     "clippy",
     "rustfmt",
     "rust-src",
@@ -56,7 +56,7 @@ uv = "0.14.0"
 "npm:binaryen" = "132.0.0"
 
 [tools."github:leanprover/lean4"]
-version = "v4.37.1"
+version = "4.37.1"
 os = ["linux", "macos"]
 strip_components = 1
 bin_path = "bin"
