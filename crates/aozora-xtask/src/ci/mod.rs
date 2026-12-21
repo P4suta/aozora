@@ -27,6 +27,23 @@ mod tests {
     use std::path::Path;
 
     #[test]
+    fn mutation_exclusions_are_limited_to_wasm_only_extism_exports() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let config = fs::read_to_string(root.join("mutants.toml")).expect("mutants config");
+        let config: toml::Table = toml::from_str(&config).expect("parse mutants config");
+        let plugin = "crates/aozora-extism/src/plugin.rs";
+        assert_eq!(config["exclude_globs"], toml::Value::from(vec![plugin]));
+        for filter in ["exclude_re", "examine_globs", "examine_re", "skip_calls"] {
+            assert!(!config.contains_key(filter), "unexpected filter {filter}");
+        }
+
+        let plugin = root.join(plugin);
+        assert!(plugin.is_file());
+        let library = fs::read_to_string(plugin.with_file_name("lib.rs")).expect("Extism library");
+        assert!(library.contains("#[cfg(target_arch = \"wasm32\")]\nmod plugin;"));
+    }
+
+    #[test]
     fn mutation_workflows_install_the_configured_test_runner() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let config = fs::read_to_string(root.join("mutants.toml")).expect("mutants config");
