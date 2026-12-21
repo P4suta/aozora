@@ -910,6 +910,29 @@ function SettingsContent({
         <PickerItem id="dark">{message(locale, 'themeDark')}</PickerItem>
       </Picker>
       <Picker
+        label={message(locale, 'previewStyle')}
+        onSelectionChange={(key) => {
+          setPreference('webPreview', key === 'web');
+          setPreference(
+            'writingDirection',
+            key === 'vertical' ? 'vertical' : 'horizontal',
+          );
+        }}
+        selectedKey={
+          preferences.writingDirection === 'vertical'
+            ? 'vertical'
+            : preferences.webPreview
+              ? 'web'
+              : 'horizontal'
+        }
+      >
+        <PickerItem id="horizontal">
+          {message(locale, 'horizontalBook')}
+        </PickerItem>
+        <PickerItem id="vertical">{message(locale, 'verticalBook')}</PickerItem>
+        <PickerItem id="web">{message(locale, 'webPreview')}</PickerItem>
+      </Picker>
+      <Picker
         label={message(locale, 'language')}
         onSelectionChange={(key) =>
           setPreference('locale', String(key) as Locale)
@@ -2058,7 +2081,10 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           )}
         </div>
       </header>
-      <main className={workspaceStyle}>
+      <main
+        className={workspaceStyle}
+        data-preview-style={preferences.webPreview ? 'web' : 'book'}
+      >
         {tabs.length === 1 ? (
           workspace
         ) : (

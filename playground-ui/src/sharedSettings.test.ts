@@ -3,6 +3,27 @@ import * as storage from './storage';
 
 const { loadPreferences, loadSettingValues } = storage;
 
+it('keeps the reading style across reloads', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const items = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => items.get(key),
+      setItem: (key: string, value: string) => items.set(key, value),
+    },
+  });
+  try {
+    const defaults = loadPreferences();
+    expect(defaults.webPreview).toBe(false);
+    storage.savePreferences({ ...defaults, webPreview: true });
+    expect(loadPreferences().webPreview).toBe(true);
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
 const label = { ja: '外字', en: 'Gaiji' };
 const settings = [
   {
