@@ -48,6 +48,12 @@ it('synchronizes concurrent edits while keeping undo local', async () => {
     expect(undo(host.view)).toBe(true);
     await nextUpdate(port2);
     expect(guest.text()).toBe('青𠀋[');
+    const queued = nextUpdate(port1);
+    guest.view.dispatch({ changes: { from: 0, insert: '遅延' } });
+    session.abort();
+    host.editor.setValue('別の文書');
+    await queued;
+    expect(host.text()).toBe('別の文書');
   } finally {
     session.abort();
     host.editor.destroy();
