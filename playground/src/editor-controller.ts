@@ -3,16 +3,17 @@ import type {
   TextRange,
   WritingDirection,
 } from '@aozora/playground-ui';
+import { editorHistory } from '@aozora/playground-ui/storage';
+import { historyField } from '@codemirror/commands';
 import { forceLinting } from '@codemirror/lint';
-import { Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 import {
   aozoraEngineExtensions,
   aozoraLocaleExtensions,
   createAozoraEditor,
+  createEditorState,
   engineFeaturesCompartment,
-  externalUpdate,
   getWrapCommand,
   halfWidthCompartment,
   inlayHintsCompartment,
@@ -145,13 +146,27 @@ export function createEditor(
   onChange: (value: string) => void,
   engineReady = false,
 ): EngineAwareEditorController {
-  const view = createAozoraEditor({
-    parent,
-    initialValue,
-    onChange,
-  });
+  let slot: number | undefined;
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    if (pending === undefined) return;
+    clearTimeout(pending);
+    pending = undefined;
+    if (slot === undefined) return;
+    editorHistory('aozora', slot).save(
+      view.state.toJSON({ history: historyField }),
+    );
+  };
+  const changed = (text: string) => {
+    clearTimeout(pending);
+    pending = setTimeout(flush, 300);
+    onChange(text);
+  };
+  const view = createAozoraEditor({ parent, initialValue, onChange: changed });
+  window.addEventListener('pagehide', flush);
   let engineFeaturesEnabled = false;
   let inlayHintsEnabled = true;
+  let halfWidthEnabled = true;
 
   const enableEngineFeatures = () => {
     if (engineFeaturesEnabled) return;
@@ -166,6 +181,10 @@ export function createEditor(
 
   return {
     enableEngineFeatures,
+    async collaborate(port, role, signal) {
+      const { collaborate } = await import('./editor/collaboration');
+      return collaborate(view, port, role, signal);
+    },
     syncScroll: (preview, direction) =>
       syncScroll(view.scrollDOM, preview, direction),
     refreshLocale() {
@@ -174,16 +193,27 @@ export function createEditor(
       });
       forceLinting(view);
     },
-    setValue(value: string) {
-      const current = view.state.doc.toString();
-      if (current === value) return;
-      view.dispatch({
-        changes: { from: 0, to: current.length, insert: value },
-        annotations: [
-          externalUpdate.of(true),
-          Transaction.addToHistory.of(false),
-        ],
-      });
+    setValue(value: string, documentSlot = 0) {
+      const same = view.state.doc.toString() === value;
+      if (same && slot === documentSlot) return;
+      flush();
+      const first = slot === undefined;
+      slot = documentSlot;
+      const snapshot = editorHistory('aozora', slot).read(value);
+      if (first && same && !snapshot) return;
+      const state = createEditorState(
+        { initialValue: value, onChange: changed },
+        snapshot,
+      );
+      view.state.field(parserStateField, false)?.doc?.free();
+      view.setState(state);
+      if (engineFeaturesEnabled) {
+        engineFeaturesEnabled = false;
+        enableEngineFeatures();
+      }
+      if (!halfWidthEnabled) {
+        view.dispatch({ effects: halfWidthCompartment.reconfigure([]) });
+      }
     },
     focus: () => view.focus(),
     revealRange(range: TextRange) {
@@ -210,6 +240,7 @@ export function createEditor(
     },
     setSetting(settingId: string, enabled: boolean) {
       if (settingId === 'halfWidthConversion') {
+        halfWidthEnabled = enabled;
         view.dispatch({
           effects: halfWidthCompartment.reconfigure(
             enabled ? halfToFullWidthFilter : [],
@@ -226,6 +257,8 @@ export function createEditor(
       }
     },
     destroy() {
+      window.removeEventListener('pagehide', flush);
+      flush();
       view.state.field(parserStateField, false)?.doc?.free();
       view.destroy();
     },

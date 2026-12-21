@@ -64,6 +64,7 @@ aozora-corpus = { path = "../aozora-corpus" }
 proptest = { workspace = true }
 aozora-proptest = { path = "../aozora-proptest" }
 pretty_assertions = { workspace = true }
+similar = { workspace = true }
 serde_json = { workspace = true }
 # ADR-0031 requires mutants::skip markers in tests.
 mutants = { workspace = true }

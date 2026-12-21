@@ -1,5 +1,10 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import {
+  defaultKeymap,
+  history,
+  historyField,
+  historyKeymap,
+} from '@codemirror/commands';
 import { bracketMatching, foldGutter, foldKeymap } from '@codemirror/language';
 import { searchKeymap } from '@codemirror/search';
 import {
@@ -81,9 +86,11 @@ export function aozoraLocaleExtensions(): Extension {
   ];
 }
 
-/** Build a CodeMirror editor for Aozora notation. */
-export function createAozoraEditor(options: AozoraEditorOptions): EditorView {
-  const state = EditorState.create({
+export function createEditorState(
+  options: Omit<AozoraEditorOptions, 'parent'>,
+  snapshot?: unknown,
+): EditorState {
+  const config = {
     doc: options.initialValue,
     extensions: [
       lineNumbers(),
@@ -126,8 +133,21 @@ export function createAozoraEditor(options: AozoraEditorOptions): EditorView {
         options.onChange?.(update.state.doc.toString());
       }),
     ],
-  });
+  };
+  if (snapshot) {
+    try {
+      const state = EditorState.fromJSON(snapshot, config, {
+        history: historyField,
+      });
+      if (state.doc.toString() === options.initialValue) return state;
+    } catch {}
+  }
+  return EditorState.create(config);
+}
 
+/** Build a CodeMirror editor for Aozora notation. */
+export function createAozoraEditor(options: AozoraEditorOptions): EditorView {
+  const state = createEditorState(options);
   return new EditorView({ state, parent: options.parent });
 }
 
