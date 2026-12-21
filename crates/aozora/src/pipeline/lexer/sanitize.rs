@@ -252,9 +252,11 @@ pub(crate) fn scan_for_sentinel_collisions(text: &str) -> Vec<Diagnostic> {
             BLOCK_CLOSE_SENTINEL_TAIL => BLOCK_CLOSE_SENTINEL,
             _ => continue,
         };
-        let abs_start = u32::try_from(cand).unwrap_or(u32::MAX);
+        let Ok(end) = u32::try_from(cand + SENTINEL_BYTE_LEN as usize) else {
+            break;
+        };
         diagnostics.push(Diagnostic::source_contains_pua(
-            Span::new(abs_start, abs_start + SENTINEL_BYTE_LEN),
+            Span::new(end - SENTINEL_BYTE_LEN, end),
             codepoint,
         ));
     }

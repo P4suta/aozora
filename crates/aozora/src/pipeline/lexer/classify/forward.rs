@@ -28,6 +28,8 @@ use super::directive::{
 };
 use super::{AnnotationMatch, BodyView, EmitKind, RecogniseCtx};
 
+mod rules;
+
 thread_local! {
     static FORWARD_TARGET_INDEX: RefCell<ForwardTargetState> = RefCell::default();
 }
@@ -590,7 +592,12 @@ fn forward_target_is_preceded(
         if !state.installed {
             return None;
         }
-        Some(matches!(state.first_position.get(target), Some(&first_pos) if first_pos < cutoff))
+        Some(
+            state
+                .first_position
+                .get(target)
+                .is_some_and(|&start| rules::precedes(start, target.len(), cutoff)),
+        )
     });
     if let Some(decided) = indexed {
         return decided;
@@ -1306,6 +1313,19 @@ mod tests {
             kind: PairKind::Bracket,
             span: Span::new(cutoff, cutoff + 3),
         }]
+    }
+
+    #[test]
+    fn indexed_referent_must_end_before_the_directive() {
+        let mut source = String::from("甲［＃「甲［」は縦中横］");
+        for index in 0..FORWARD_QUOTE_BODY_THRESHOLD {
+            write!(source, "「{index}」").unwrap();
+        }
+        install_forward_target_index_from_source(&source);
+        let overlaps = forward_target_is_preceded(&open_at(3), &source, 0, "甲［");
+        let adjacent = forward_target_is_preceded(&open_at(6), &source, 0, "甲［");
+        clear_forward_target_index();
+        assert_eq!((overlaps, adjacent), (false, true));
     }
 
     #[test]

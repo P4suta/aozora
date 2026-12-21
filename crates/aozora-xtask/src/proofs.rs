@@ -16,6 +16,48 @@ pub(crate) struct Subject {
     output: &'static str,
 }
 
+pub(crate) fn notation_subjects() -> &'static [Subject] {
+    &[NOTATION, FORWARD, LENGTHS, PAIRING]
+}
+
+const PAIRING: Subject = Subject {
+    source: "crates/aozora/src/pipeline/lexer/pair/rules.rs",
+    production: "proofs::bracket_recovery",
+    rejecting: &[
+        "rejecting_controls::close_outer_bracket",
+        "rejecting_controls::keep_bracket_across_newline",
+    ],
+    output: "target/pairing-proofs",
+};
+
+pub(crate) const LENGTHS: Subject = Subject {
+    source: "crates/aozora/src/document/rules.rs",
+    production: "proofs::bounded_lengths",
+    rejecting: &["rejecting_controls::accept_overflow"],
+    output: "target/length-proofs",
+};
+
+pub(crate) const FORWARD: Subject = Subject {
+    source: "crates/aozora/src/pipeline/lexer/classify/forward/rules.rs",
+    production: "proofs::complete_referent",
+    rejecting: &[
+        "rejecting_controls::accept_partial_target",
+        "rejecting_controls::discard_adjacent_target",
+    ],
+    output: "target/forward-proofs",
+};
+
+pub(crate) const NOTATION: Subject = Subject {
+    source: "crates/aozora/src/syntax/rules.rs",
+    production: "proofs::kanji_membership",
+    rejecting: &[
+        "rejecting_controls::split_small_ke",
+        "rejecting_controls::include_small_ka",
+        "rejecting_controls::split_ideographic_zero",
+    ],
+    output: "target/notation-proofs",
+};
+
 pub(crate) const DEVELOPER: Subject = Subject {
     source: "crates/aozora-xtask/src/developer/rules.rs",
     production: "proofs::timestamps_require_a_nonfuture_check_within_the_exact_freshness_window",
@@ -349,6 +391,37 @@ pub(crate) fn verify(root: &Path, subject: Subject) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{Report, validate};
+
+    #[test]
+    fn notation_proofs_check_bracket_recovery_at_closes_and_newlines() {
+        let pairing = super::notation_subjects()
+            .iter()
+            .find(|subject| subject.source == "crates/aozora/src/pipeline/lexer/pair/rules.rs");
+        assert_eq!(
+            pairing.map(|s| s.production),
+            Some("proofs::bracket_recovery")
+        );
+        assert_eq!(
+            pairing.expect("pairing proof").rejecting,
+            [
+                "rejecting_controls::close_outer_bracket",
+                "rejecting_controls::keep_bracket_across_newline"
+            ]
+        );
+    }
+
+    #[test]
+    fn notation_proofs_include_checked_lengths_and_the_overflow_control() {
+        let subjects = super::notation_subjects();
+        let lengths = subjects
+            .iter()
+            .find(|subject| subject.production == "proofs::bounded_lengths")
+            .expect("document length proof");
+        assert_eq!(lengths.source, "crates/aozora/src/document/rules.rs");
+        assert_eq!(lengths.rejecting, ["rejecting_controls::accept_overflow"]);
+        let outputs: super::BTreeSet<_> = subjects.iter().map(|subject| subject.output).collect();
+        assert_eq!(outputs.len(), subjects.len());
+    }
 
     fn report(rejecting: bool) -> Report {
         let mut checks = vec![serde_json::json!({

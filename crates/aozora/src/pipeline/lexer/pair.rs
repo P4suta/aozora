@@ -13,6 +13,8 @@ use crate::spec::Diagnostic;
 
 pub(crate) use crate::spec::{PairKind, PairLink};
 
+mod rules;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub(crate) enum PairEvent {
@@ -128,10 +130,7 @@ where
 
             // ADR-0025 makes a bracket close end nested dangling quotes to bound malformed input.
             if pair_kind == PairKind::Bracket
-                && let Some(bracket_pos) = self
-                    .stack
-                    .iter()
-                    .rposition(|&(k, _)| k == PairKind::Bracket)
+                && let Some(bracket_pos) = rules::nearest_bracket(&self.stack, PairKind::Bracket)
             {
                 while self.stack.len() > bracket_pos + 1 {
                     let (k, open_span) = self.stack.pop().expect("len > bracket_pos + 1");
@@ -166,11 +165,7 @@ where
 
     // ADR-0030 ends stray brackets at newlines to keep malformed directives within one line.
     fn newline_event(&mut self, pos: u32) -> PairEvent {
-        if let Some(bracket_pos) = self
-            .stack
-            .iter()
-            .position(|&(kind, _)| kind == PairKind::Bracket)
-        {
+        if let Some(bracket_pos) = rules::outermost_bracket(&self.stack, PairKind::Bracket) {
             while self.stack.len() > bracket_pos {
                 let (kind, open_span) = self.stack.pop().expect("frame at bracket position");
                 self.diagnostics
@@ -272,6 +267,47 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    #[ignore = "requires the pinned Lean toolchain"]
+    fn delimiter_transitions_match_lean() {
+        use std::path::Path;
+        use std::process::Command;
+
+        let output = Command::new("lean")
+            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .args(["-DwarningAsError=true", "--run", "tools/Ruby.lean", "pairs"])
+            .output()
+            .expect("start Lean");
+        assert!(output.status.success(), "{output:?}");
+        let decisions = String::from_utf8(output.stdout).expect("UTF-8 decisions");
+        let mut lines = decisions.lines();
+        let closes = PairKind::ALL.iter().map(|k| k.close_str()).chain(["\n"]);
+        let mut prefixes = vec![String::new()];
+        for depth in 0..=3 {
+            for prefix in &prefixes {
+                for close in closes.clone() {
+                    let source = format!("{prefix}{close}");
+                    let mut stream = pair(tokenize(&source));
+                    assert!(stream.nth(depth).is_some());
+                    let opening = stream.links().first().map_or(0, |link| {
+                        prefix[..link.open.start as usize].chars().count() + 1
+                    });
+                    let actual = format!("{opening} {}", stream.stack.len());
+                    assert_eq!(lines.next(), Some(actual.as_str()), "{source:?}");
+                }
+            }
+            prefixes = prefixes
+                .iter()
+                .flat_map(|prefix| {
+                    PairKind::ALL
+                        .iter()
+                        .map(move |k| format!("{prefix}{}", k.open_str()))
+                })
+                .collect();
+        }
+        assert_eq!(lines.next(), None);
     }
 
     #[test]

@@ -25,8 +25,16 @@ pub(crate) fn lex(source: &str) -> LexOutput {
     Pipeline::run_to_completion(source)
 }
 
-pub(crate) fn lex_shared(source: Arc<str>) -> LexOutput {
-    Pipeline::run_to_completion(source)
+pub(crate) fn lex_shared(
+    source: Arc<str>,
+    fits: impl FnOnce(usize) -> bool,
+) -> Result<LexOutput, usize> {
+    let sanitized = Pipeline::new(source).sanitize();
+    let len = sanitized.sanitized_text().len();
+    if !fits(len) {
+        return Err(len);
+    }
+    Ok(sanitized.tokenize().pair().build())
 }
 
 pub(crate) fn lex_region(source: &str, range: Range<usize>) -> Option<RegionOutput> {

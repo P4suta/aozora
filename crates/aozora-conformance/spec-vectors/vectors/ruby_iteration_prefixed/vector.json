@@ -1,0 +1,22 @@
+{
+  "name": "ruby_iteration_prefixed",
+  "meta": {
+    "feature": "ruby",
+    "level": "must",
+    "spec_section": "6.1",
+    "note": "[provenance:hand-derived §6.1 + §6.4 + AOZORA input manual §4-1 + JIS X 0213 2026-12-21] The manual counts the resolved iteration mark as kanji. The preceding kanji shares its reading."
+  },
+  "source": "益※［＃二の字点、面区点番号1-2-22］《ますます》\n",
+  "expected": {
+    "html": "<p><ruby>益<span class=\"aozora-gaiji\" data-codepoint=\"U+303B\">〻</span><rp>(</rp><rt>ますます</rt><rp>)</rp></ruby></p>\n",
+    "serialize": "益※［＃「二の字点」、面区点番号1-2-22］《ますます》\n",
+    "nodes": [
+      {"kind": "ruby", "span": {"start": 0, "end": 69}}
+    ],
+    "pairs": [
+      {"kind": "bracket", "open": {"start": 6, "end": 9}, "close": {"start": 48, "end": 51}},
+      {"kind": "ruby", "open": {"start": 51, "end": 54}, "close": {"start": 66, "end": 69}}
+    ],
+    "diagnostics": []
+  }
+}

@@ -240,6 +240,20 @@ new-adr TITLE *ARGS:
 developer-proofs:
     cargo run -p aozora-xtask -q -- developer prove
 
+[doc("Emit the checked ruby marker decisions for comparison with Rust.")]
+[positional-arguments]
+notation-model MODEL="tools/Ruby.lean":
+    @lean -DwarningAsError=true --run "$1"
+
+[doc("Check notation proofs and compare the serializer with Lean.")]
+notation-proofs:
+    mkdir -p target
+    just notation-model > target/ruby-needs-bar.txt
+    cargo nextest run -p aozora-xtask --test notation --run-ignored only --no-tests fail
+    AOZORA_RUBY_TABLE="$PWD/target/ruby-needs-bar.txt" cargo nextest run -p aozora --lib --run-ignored only --no-tests fail -E 'test(=render::serialize::tests::ruby_markers_match_lean)'
+    cargo nextest run -p aozora --lib --run-ignored only --no-tests fail -E 'test(=pipeline::lexer::pair::tests::delimiter_transitions_match_lean)'
+    cargo run -p aozora-xtask -q -- notation-proofs
+
 [doc("Prove the fuzz result classification and reject unsupported crash reports.")]
 fuzz-proofs:
     cargo run -p aozora-xtask -q -- fuzz prove
@@ -783,8 +797,9 @@ ci-rust:
 ci-rust-lint:
     just lint-full
 
-[doc("Run the property, conformance, and drift gates.")]
+[doc("Run notation regressions and the property, conformance, and drift gates.")]
 ci-rust-contracts:
+    cargo nextest run -p aozora -p tree-sitter-aozora -p aozora-xtask --lib --bin xtask --no-tests fail
     just prop
     just conformance
     just drift-gate

@@ -1,0 +1,22 @@
+{
+  "name": "ruby_ichigaya",
+  "meta": {
+    "feature": "ruby",
+    "level": "must",
+    "spec_section": "6.1",
+    "corpus": {"work": "作品/岡本綺堂/綺堂むかし語り.txt"},
+    "note": "[provenance:hand-derived §6.1 + AOZORA-ANNOTATION 2026-12-21] The official example treats ヶ as kanji throughout the base."
+  },
+  "source": "市ヶ谷《いちがや》\n",
+  "expected": {
+    "html": "<p><ruby>市ヶ谷<rp>(</rp><rt>いちがや</rt><rp>)</rp></ruby></p>\n",
+    "serialize": "市ヶ谷《いちがや》\n",
+    "nodes": [
+      {"kind": "ruby", "span": {"start": 0, "end": 27}}
+    ],
+    "pairs": [
+      {"kind": "ruby", "open": {"start": 9, "end": 12}, "close": {"start": 24, "end": 27}}
+    ],
+    "diagnostics": []
+  }
+}

@@ -4,7 +4,7 @@ use core::fmt::{self, Write};
 
 use crate::spec::roman_slug;
 use crate::syntax::GaijiCanonical;
-use crate::syntax::accent::{compose_accent, compose_accent_dots};
+use crate::syntax::accent::{compose_accent, compose_accent_dots, ruby_word};
 use crate::syntax::ast::{
     AngleQuote, Content, ContentRange, Directive, ForwardFormat, ForwardPayload, Gaiji,
     GaijiCanonicalOwned, Heading, HeadingHint, Illustration, Kaeriten, MarginNote, Node, NodeStore,
@@ -182,7 +182,10 @@ fn render_ruby<W: Write>(
             };
             render_format(&deco, store, out, nested_depth)?;
         }
-        None => render_content_range(r.base, store, out, nested_depth)?,
+        None => match store.content_range_as_plain(r.base).and_then(ruby_word) {
+            Some(word) => escape_text(word, out)?,
+            None => render_content_range(r.base, store, out, nested_depth)?,
+        },
     }
     out.write_str(match r.side {
         RubySide::Left => r#"<rp>(</rp><rt class="aozora-ruby-left">"#,

@@ -127,7 +127,7 @@ jobs:
           install_args: >-
             rust@1.99.1 just lefthook taplo github:crate-ci/typos cargo:cargo-nextest
             cargo:cargo-llvm-cov cargo:cargo-deny cargo:cargo-audit
-            cargo:cargo-shear cargo:cargo-semver-checks cargo:kani-verifier tree-sitter
+            cargo:cargo-shear cargo:cargo-semver-checks cargo:kani-verifier github:leanprover/lean4 tree-sitter
             npm:quicktype node go
       - name: Verify pinned inputs
         run: |
@@ -155,6 +155,7 @@ jobs:
           cargo kani setup
           just developer-proofs
           just fuzz-proofs
+          just notation-proofs
       - name: Generated and external specification gates
         env:
           AOZORA_SPEC_REPO: ${{ github.workspace }}/.spec

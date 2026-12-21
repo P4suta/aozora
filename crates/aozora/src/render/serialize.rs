@@ -13,11 +13,13 @@ use crate::render::spelling::source::{
     emit_section_break, heading_level_word, heading_style_keyword,
 };
 use crate::render::walk::{SentinelKind, WalkSink, walk};
-use crate::spec::Diagnostic;
+use crate::spec::{Diagnostic, NormalizedOffset};
+use crate::syntax::accent::ruby_word;
 use crate::syntax::ast::{
     AngleQuote, Content, ContentRange, Directive, ForwardFormat, ForwardPayload, Gaiji,
     GaijiCanonicalOwned, Heading, HeadingHint, Illustration, Kaeriten, LexOutput, MarginNote, Node,
     NodeRef, NodeStore, Ruby, Segment, content_ruby_base_class, gaiji_ruby_base_class,
+    node_is_content_segment,
 };
 use crate::syntax::degraded::degraded_directive;
 use crate::syntax::format::ForwardOrigin;
@@ -46,16 +48,26 @@ pub enum DirectiveNormalization {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SerializeOptions {
-    pub(crate) directives: DirectiveNormalization,
+    directives: DirectiveNormalization,
 }
 
 impl SerializeOptions {
     /// Select how to normalize directives.
+    /// Saving limits `Degraded` to `Canonical` because lossy reductions only apply to HTML.
     #[must_use]
     pub fn directives(mut self, level: DirectiveNormalization) -> Self {
-        self.directives = level;
+        self.directives = match level {
+            DirectiveNormalization::Off => DirectiveNormalization::Off,
+            DirectiveNormalization::Canonical | DirectiveNormalization::Degraded => {
+                DirectiveNormalization::Canonical
+            }
+        };
         self
     }
+}
+
+pub(super) fn source_for_render(out: &LexOutput, directives: DirectiveNormalization) -> String {
+    serialize_with(out, SerializeOptions { directives })
 }
 
 #[must_use]
@@ -116,7 +128,37 @@ pub(crate) fn requires_verbatim_recovery(out: &LexOutput) -> bool {
                 | Diagnostic::MismatchedContainerClose { .. }
                 | Diagnostic::NestedRuby { .. }
         )
-    })
+    }) || has_unclosed_upright(out)
+}
+
+fn has_unclosed_upright(out: &LexOutput) -> bool {
+    let mut pending = None;
+    for entry in &out.source_nodes {
+        let (NodeRef::Inline(node) | NodeRef::BlockLeaf(node)) = entry.node else {
+            continue;
+        };
+        let opens = match node {
+            Node::Directive(d) => match out.store.resolve_str(d.raw) {
+                "［＃縦中横］" => true,
+                "［＃縦中横終わり］" => false,
+                _ => continue,
+            },
+            Node::Format(f)
+                if f.attr == ForwardAttr::CombineUpright
+                    && f.origin == ForwardOrigin::SelfContained =>
+            {
+                false
+            }
+            _ => continue,
+        };
+        if let Some(start) = pending
+            && out.sanitized[start..entry.source_span.start as usize].contains('\n')
+        {
+            return true;
+        }
+        pending = opens.then_some(entry.source_span.end as usize);
+    }
+    pending.is_some()
 }
 
 fn serialize_into_pass<W: Write>(
@@ -142,11 +184,26 @@ struct SerializeSink<'a, W: Write> {
 }
 
 impl<W: Write> WalkSink for SerializeSink<'_, W> {
+    fn on_node_at(
+        &mut self,
+        kind: SentinelKind,
+        node: NodeRef,
+        (out, offset): (&LexOutput, NormalizedOffset),
+    ) -> fmt::Result {
+        if let NodeRef::Inline(Node::Ruby(ruby)) | NodeRef::BlockLeaf(Node::Ruby(ruby)) = node
+            && ruby.side == RubySide::Right
+            && self.predecessor != RubyPredecessor::Bar
+            && implicit_accent_word(out, offset, ruby.base)
+        {
+            self.predecessor = RubyPredecessor::Boundary;
+            return emit_right_ruby(&ruby, self.store, self.out);
+        }
+        self.on_node(kind, node)
+    }
+
     fn on_text(&mut self, text: &str) -> fmt::Result {
         self.out.write_str(text)?;
-        if let Some(ch) = text.chars().next_back() {
-            self.predecessor = RubyPredecessor::from_char(ch);
-        }
+        self.predecessor = self.predecessor.after_text(text);
         Ok(())
     }
 
@@ -163,7 +220,7 @@ impl<W: Write> WalkSink for SerializeSink<'_, W> {
                         predecessor: self.predecessor,
                     },
                 )?;
-                self.predecessor = RubyPredecessor::after_node(n, self.store);
+                self.predecessor = self.predecessor.after_node(n, self.store);
                 Ok(())
             }
             (SentinelKind::BlockOpen, NodeRef::BlockOpen(open)) => {
@@ -181,6 +238,22 @@ impl<W: Write> WalkSink for SerializeSink<'_, W> {
     }
 }
 
+fn implicit_accent_word(out: &LexOutput, offset: NormalizedOffset, base: ContentRange) -> bool {
+    let Some(text) = out.store.content_range_as_plain(base) else {
+        return false;
+    };
+    ruby_word(text).is_some()
+        && out
+            .source_nodes
+            .binary_search_by_key(&offset.get(), |entry| entry.normalized_offset.get())
+            .is_ok_and(|index| {
+                out.source_nodes[index]
+                    .source_span
+                    .slice(&out.sanitized)
+                    .starts_with('〔')
+            })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RubyPredecessor {
     Boundary,
@@ -196,6 +269,16 @@ struct EmitContext {
 }
 
 impl RubyPredecessor {
+    fn after_text(self, text: &str) -> Self {
+        let (previous, line) = text
+            .rsplit_once('\n')
+            .map_or((self, text), |(_, tail)| (Self::Boundary, tail));
+        if previous == Self::Bar || line.contains('｜') {
+            return Self::Bar;
+        }
+        line.chars().next_back().map_or(previous, Self::from_char)
+    }
+
     fn from_char(ch: char) -> Self {
         if ch == '｜' {
             Self::Bar
@@ -204,7 +287,14 @@ impl RubyPredecessor {
         }
     }
 
-    fn after_node(node: Node, store: &NodeStore) -> Self {
+    fn after_node(self, node: Node, store: &NodeStore) -> Self {
+        if self == Self::Bar
+            && !matches!(node, Node::Ruby(_))
+            && (node_is_content_segment(node)
+                || matches!(node, Node::Gaiji(_) | Node::Directive(_)))
+        {
+            return Self::Bar;
+        }
         match node {
             Node::Gaiji(gaiji) => Self::Gaiji(gaiji_ruby_base_class(gaiji, store)),
             Node::Format(format) if matches!(format.origin, ForwardOrigin::Detached) => {
@@ -262,7 +352,7 @@ impl RubyPredecessor {
                         .chars()
                         .next_back()
                         .map(Self::from_char),
-                    Segment::Node(node) => Some(Self::after_node(node, store)),
+                    Segment::Node(node) => Some(Self::Boundary.after_node(node, store)),
                 })
                 .next_back(),
         }
@@ -359,8 +449,6 @@ fn emit_nested_node<W: Write>(node: Node, store: &NodeStore, out: &mut W) -> fmt
     }
 }
 
-// mutants::skip: `node_is_content_segment` prevents allocator-built content from reaching this defensive emitter.
-#[cfg_attr(test, mutants::skip)]
 fn emit_nested_ruby<W: Write>(r: &Ruby, store: &NodeStore, out: &mut W) -> fmt::Result {
     if matches!(r.side, RubySide::Left) {
         emit_content_range(r.base, store, out)?;
@@ -410,6 +498,10 @@ fn emit_ruby<W: Write>(
     if ruby_needs_bar(store.resolve_content_range(r.base), predecessor, store) {
         out.write_char('｜')?;
     }
+    emit_right_ruby(r, store, out)
+}
+
+fn emit_right_ruby<W: Write>(r: &Ruby, store: &NodeStore, out: &mut W) -> fmt::Result {
     emit_content_range(r.base, store, out)?;
     out.write_char('《')?;
     emit_content_range(r.reading, store, out)?;
@@ -442,7 +534,54 @@ fn ruby_needs_bar(base_run: &[Content], predecessor: RubyPredecessor, store: &No
     }
 }
 
+fn emit_upright_content<W: Write>(
+    target: ContentRange,
+    store: &NodeStore,
+    out: &mut W,
+) -> fmt::Result {
+    let mut prev = RubyPredecessor::Boundary;
+    for content in store.resolve_content_range(target) {
+        let range = match *content {
+            Content::Plain(id) => {
+                let text = store.resolve_str(id);
+                out.write_str(text)?;
+                prev = prev.after_text(text);
+                continue;
+            }
+            Content::Segments(range) => range,
+        };
+        for segment in store.resolve_seg_range(range) {
+            let node = match *segment {
+                Segment::Text(id) => {
+                    let text = store.resolve_str(id);
+                    out.write_str(text)?;
+                    prev = prev.after_text(text);
+                    continue;
+                }
+                Segment::Gaiji(g) => Node::Gaiji(g),
+                Segment::Directive(d) => Node::Directive(d),
+                Segment::Node(n) => n,
+            };
+            if let Node::Ruby(r) = node
+                && r.side == RubySide::Right
+                && !ruby_needs_bar(store.resolve_content_range(r.base), prev, store)
+            {
+                emit_right_ruby(&r, store, out)?;
+            } else {
+                emit_nested_node(node, store, out)?;
+            }
+            prev = prev.after_node(node, store);
+        }
+    }
+    Ok(())
+}
+
 fn emit_format<W: Write>(f: &ForwardFormat, store: &NodeStore, out: &mut W) -> fmt::Result {
+    if f.attr == ForwardAttr::CombineUpright && f.origin == ForwardOrigin::SelfContained {
+        out.write_str("［＃縦中横］")?;
+        emit_upright_content(f.target, store, out)?;
+        return out.write_str("［＃縦中横終わり］");
+    }
     if matches!(f.origin, ForwardOrigin::Reclaimed | ForwardOrigin::Detached) {
         if matches!(f.payload, ForwardPayload::QuotedTarget(_)) {
             emit_content_range(f.target, store, out)?;
@@ -756,6 +895,21 @@ mod tests {
     }
 
     #[test]
+    fn accent_ruby_preserves_its_marker_through_composition() {
+        for marker in ["", "｜"] {
+            for (word, composed) in [("E'tude", "Étude"), ("OE&uvre", "Œuvre")] {
+                let source = format!("前{marker}〔{word}〕《読み》後");
+                let before = crate::parse(source).expect("source").snapshot();
+                let saved = before.to_source();
+                assert_eq!(saved, format!("前{marker}〔{composed}〕《読み》後"));
+                let after = crate::parse(saved.as_str()).expect("saved").snapshot();
+                assert_eq!(after.to_html(), before.to_html());
+                assert_eq!(after.to_source(), saved);
+            }
+        }
+    }
+
+    #[test]
     fn streamed_plain_explicit_ruby_base_is_not_duplicated() {
         let source = "｜〔canapé〕《長椅子》";
         let parsed = lex(source);
@@ -880,6 +1034,52 @@ mod tests {
     }
 
     #[test]
+    fn ruby_marker_preserves_scope_after_a_literal_bar() {
+        for (source, expected) in [
+            ("｜A｜漢《かん》", "｜A｜漢《かん》"),
+            ("｜A、｜漢《かん》", "｜A、｜漢《かん》"),
+            ("A｜漢《かん》", "A漢《かん》"),
+            ("｜A\nB｜漢《かん》", "｜A\nB漢《かん》"),
+            ("｜A｜漢《かん》｜字《じ》", "｜A｜漢《かん》字《じ》"),
+        ] {
+            let before = crate::parse(source).expect("valid source").snapshot();
+            let ruby = before.nodes().first().expect("ruby node");
+            assert_eq!(before.slice(ruby.span()), Some("｜漢《かん》"));
+            assert!(before.diagnostics().is_empty(), "{source:?}");
+            let saved = before.to_source();
+            let after = crate::parse(saved.as_str())
+                .expect("valid output")
+                .snapshot();
+            assert_eq!(after.to_html(), before.to_html(), "{source:?}");
+            assert_eq!(saved, expected, "{source:?}");
+            assert_eq!(after.to_source(), saved, "{source:?}");
+        }
+    }
+
+    #[test]
+    fn literal_bar_survives_inline_content_until_a_break() {
+        for (prefix, suffix) in [
+            ("｜A≪文≫B", "｜漢《かん》"),
+            ("｜A※［＃「ローマ数字1」、1-13-21］", "｜漢《かん》"),
+            ("｜A［＃レ］B", "｜漢《かん》"),
+            ("｜A［＃未知］B", "｜漢《かん》"),
+            ("｜A［＃改行］B", "漢《かん》"),
+            ("｜A≪文≫\nB", "漢《かん》"),
+            ("A≪文≫B", "漢《かん》"),
+        ] {
+            let source = format!("{prefix}｜漢《かん》");
+            let before = crate::parse(source).expect("valid source").snapshot();
+            let saved = before.to_source();
+            let after = crate::parse(saved.as_str())
+                .expect("valid output")
+                .snapshot();
+            assert_eq!(after.to_html(), before.to_html(), "{prefix:?}");
+            assert_eq!(saved, format!("{prefix}{suffix}"));
+            assert_eq!(after.to_source(), saved, "{prefix:?}");
+        }
+    }
+
+    #[test]
     fn normalized_serializer_reflows_block_directives_before_returning() {
         let opts = SerializeOptions::default().directives(DirectiveNormalization::Canonical);
         let out = lex("［＃中中見出し］\0\0");
@@ -890,6 +1090,28 @@ mod tests {
         serialize_into_with(&out, &mut streamed, opts)
             .expect("serialize into String is infallible");
         assert_eq!(streamed, expected);
+    }
+
+    #[test]
+    fn generic_upright_markers_do_not_disable_paired_serialization() {
+        let pair = "［＃縦中横］※［＃ローマ数字1、1-13-21］［＃縦中横終わり］";
+        for prefix in [
+            "［＃縦中横］",
+            "［＃縦中横］24［＃縦中横終わり］\n",
+            "［＃縦中横終わり］\n",
+        ] {
+            let source = format!("{prefix}{pair}");
+            let snapshot = crate::parse(source.as_str())
+                .expect("valid source")
+                .snapshot();
+            let saved = snapshot.to_source();
+            assert_eq!(saved, source.replace("ローマ数字1", "「ローマ数字1」"));
+            let reparsed = crate::parse(saved.as_str())
+                .expect("saved input")
+                .snapshot();
+            assert_eq!(reparsed.to_source(), saved);
+            assert_eq!(reparsed.to_html(), snapshot.to_html());
+        }
     }
 
     #[test]
@@ -1068,6 +1290,56 @@ mod tests {
         emit_content_as_plain_one(content, &store, &mut buf)
             .expect("serialize into String is infallible");
         assert_eq!(buf, "あげ［＃注記］");
+    }
+
+    #[test]
+    #[ignore = "requires the decision table from just notation-model"]
+    fn ruby_markers_match_lean() {
+        use RubyBaseClass::{Greek, Hiragana, Kanji, Katakana, Latin, Symbol};
+        use RubyPredecessor::{Bar, Boundary, Gaiji, Text};
+        use std::{env, fs};
+
+        let path = env::var_os("AOZORA_RUBY_TABLE").expect("Lean table path");
+        let table = fs::read_to_string(path).expect("Lean marker decisions");
+        let mut rows = table.lines();
+        let scripts = [Kanji, Hiragana, Katakana, Latin, Greek, Symbol];
+        let bases = [
+            ('5', None),
+            ('ヶ', Some(Kanji)),
+            ('あ', Some(Hiragana)),
+            ('ア', Some(Katakana)),
+            ('A', Some(Latin)),
+            ('α', Some(Greek)),
+            ('+', Some(Symbol)),
+        ];
+        for external in [false, true] {
+            for (ch, class) in bases {
+                let mut allocator = Allocator::new();
+                let content = if external {
+                    let code = format!("U+{:04X}", u32::from(ch));
+                    let glyph = allocator.make_gaiji("glyph", Some(&code), false);
+                    let segment = allocator.seg_gaiji(glyph);
+                    allocator.content_segments(&[segment])
+                } else {
+                    allocator.content_plain(&ch.to_string())
+                };
+                let store = allocator.into_store();
+                assert_eq!(content_ruby_base_class(&[content], &store), class);
+                for prev in [Boundary, Bar]
+                    .into_iter()
+                    .chain(scripts.map(Text))
+                    .chain(bases.map(|(_, base)| Gaiji(base)))
+                {
+                    let decision = ruby_needs_bar(&[content], prev, &store);
+                    assert_eq!(
+                        rows.next(),
+                        Some(if decision { "true" } else { "false" }),
+                        "gaiji={external}, base={ch}, predecessor={prev:?}"
+                    );
+                }
+            }
+        }
+        assert_eq!(rows.next(), None);
     }
 
     #[test]

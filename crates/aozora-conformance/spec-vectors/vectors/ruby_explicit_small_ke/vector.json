@@ -1,0 +1,21 @@
+{
+  "name": "ruby_explicit_small_ke",
+  "meta": {
+    "feature": "ruby",
+    "level": "must",
+    "spec_section": "6.1",
+    "note": "[provenance:hand-derived §6.1 + AOZORA-ANNOTATION 2026-12-21] The explicit marker excludes 数 from the base and remains necessary on serialization."
+  },
+  "source": "数｜ヶ所《かしょ》\n",
+  "expected": {
+    "html": "<p>数<ruby>ヶ所<rp>(</rp><rt>かしょ</rt><rp>)</rp></ruby></p>\n",
+    "serialize": "数｜ヶ所《かしょ》\n",
+    "nodes": [
+      {"kind": "ruby", "span": {"start": 3, "end": 27}}
+    ],
+    "pairs": [
+      {"kind": "ruby", "open": {"start": 12, "end": 15}, "close": {"start": 24, "end": 27}}
+    ],
+    "diagnostics": []
+  }
+}

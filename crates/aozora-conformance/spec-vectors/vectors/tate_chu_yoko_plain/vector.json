@@ -1,0 +1,23 @@
+{
+  "name": "tate_chu_yoko_plain",
+  "meta": {
+    "feature": "tate_chu_yoko",
+    "level": "must",
+    "spec_section": "6.3",
+    "note": "[provenance:hand-derived §6.3 + AOZORA-ANNOTATION 2026-12-21] The range lacks a gaiji, so both markers remain generic annotations."
+  },
+  "source": "［＃縦中横］24［＃縦中横終わり］\n",
+  "expected": {
+    "html": "<p><span class=\"aozora-directive\" hidden>［＃縦中横］</span>24<span class=\"aozora-directive\" hidden>［＃縦中横終わり］</span></p>\n",
+    "serialize": "［＃縦中横］24［＃縦中横終わり］\n",
+    "nodes": [
+      {"kind": "directive", "span": {"start": 0, "end": 18}},
+      {"kind": "directive", "span": {"start": 20, "end": 47}}
+    ],
+    "pairs": [
+      {"kind": "bracket", "open": {"start": 0, "end": 3}, "close": {"start": 15, "end": 18}},
+      {"kind": "bracket", "open": {"start": 20, "end": 23}, "close": {"start": 44, "end": 47}}
+    ],
+    "diagnostics": []
+  }
+}

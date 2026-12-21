@@ -1,0 +1,22 @@
+{
+  "name": "ruby_iteration_prefixed_explicit",
+  "meta": {
+    "feature": "ruby",
+    "level": "must",
+    "spec_section": "6.1",
+    "note": "[provenance:hand-derived §6.1 + §6.4 + AOZORA input manual §4-1 + JIS X 0213 2026-12-21] The explicit marker excludes the preceding kanji. Keep the address prefix and the marker."
+  },
+  "source": "益｜※［＃二の字点、面区点番号1-2-22］《ますます》\n",
+  "expected": {
+    "html": "<p>益<ruby><span class=\"aozora-gaiji\" data-codepoint=\"U+303B\">〻</span><rp>(</rp><rt>ますます</rt><rp>)</rp></ruby></p>\n",
+    "serialize": "益｜※［＃「二の字点」、面区点番号1-2-22］《ますます》\n",
+    "nodes": [
+      {"kind": "ruby", "span": {"start": 3, "end": 72}}
+    ],
+    "pairs": [
+      {"kind": "bracket", "open": {"start": 9, "end": 12}, "close": {"start": 51, "end": 54}},
+      {"kind": "ruby", "open": {"start": 54, "end": 57}, "close": {"start": 69, "end": 72}}
+    ],
+    "diagnostics": []
+  }
+}

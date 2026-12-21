@@ -10,7 +10,7 @@ Each `vectors/<name>/vector.json` validates against [`schema/vector.schema.json`
 ```jsonc
 {
   "name": "ruby_explicit",
-  "meta": { "feature": "ruby", "level": "must", "spec_section": "6.1" },
+  "meta": { "feature": "ruby", "level": "must", "spec_section": "6.1", "note": "[provenance:hand-derived §6.1] Explicit base." },
   "source": "明治の頃｜青梅《おうめ》街道沿いに。",
   "expected": {
     "html":      "<p>…</p>\n",                       // §8 reference rendering
@@ -35,7 +35,12 @@ For each vector, the runner:
    `diagnostics`, and optionally `html`);
 3. compares each projection present in `expected`.
 
-A projection the implementation does not produce (e.g. it has no HTML renderer) is **skipped**, not failed — except that a `must`-level vector's `nodes`, `pairs`, and `diagnostics` are mandatory comparisons.
+The suite supplies all five projections for every `must` vector.
+An empty array asserts that the projection contains no entries.
+The runner MUST reject a missing required field or a vector without a comparable normative projection.
+It MUST compare `nodes`, `pairs`, and `diagnostics` for every `must` vector.
+Compare `serialize` when the processor supports serialization.
+An internal processor error fails the run at every level.
 
 ## Pass / fail by level (§10)
 

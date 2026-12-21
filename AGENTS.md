@@ -57,6 +57,19 @@ Never parse `human` output because its layout depends on terminal width and colo
 
 ## Where decisions live
 
+When the [annotation guide](https://www.aozora.gr.jp/annotation/), [input manual](https://www.aozora.gr.jp/aozora-manual/index-input.html), pinned notation specification, or parser changes, reread the affected rules and exceptions.
+Follow §1.2 of the specification.
+Derive positive and boundary examples from the original sources before inspecting the implementation or expected output.
+Have a second reader challenge the interpretation with a counterexample.
+Compare disputed readings on real works and record unresolved questions in a proposed ADR.
+Keep disputed rules open even when a proof succeeds.
+
+Link each normative example to its specification section in the upstream vectors.
+Check the smallest distinguishing input through the public API, including spans, diagnostics, HTML, and reparsing.
+Update the specification and grammar upstream before changing the pin and running `just sync-spec-vectors`.
+Never derive expectations from parser output.
+Run `just ci-rust-contracts` for the regression and conformance checks.
+
 Read the governing record under `docs/adr/` before changing its subject.
 Never edit an accepted record.
 A later record supersedes an accepted record.

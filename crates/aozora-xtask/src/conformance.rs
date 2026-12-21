@@ -1,8 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "the conformance tool validates committed fixture and snapshot inputs"
-)]
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
@@ -226,8 +221,7 @@ fn run_case(dir: &Path) -> Result<(), String> {
     let source_path = dir.join("source.txt");
     let source = fs::read_to_string(&source_path)
         .map_err(|err| format!("read {}: {err}", source_path.display()))?;
-    let doc = aozora::parse(source).expect("source fits parser span limit");
-    let tree = doc.snapshot();
+    let (tree, _) = checked_snapshot(&source)?;
 
     let actual_html = tree.to_html();
     let actual_serialize = tree.to_source();
@@ -438,6 +432,7 @@ fn run_vectors_tree_sitter(update: bool) -> Result<(), String> {
         let vector: Vector = serde_json::from_str(&raw)
             .map_err(|err| format!("parse {}: {err}", vector_path.display()))?;
         let level = Level::parse(&vector.meta.level)?;
+        vector.expected.validate(level)?;
         let (sexp, has_error) =
             tree_sitter_parse(&vector.source).map_err(|err| format!("{}: {err}", vector.name))?;
 
@@ -571,6 +566,31 @@ struct VectorExpected {
     diagnostics: Option<Vec<ExpectedDiagnostic>>,
 }
 
+impl VectorExpected {
+    fn validate(&self, level: Level) -> Result<(), String> {
+        let projections = [
+            ("serialize", self.serialize.is_some()),
+            ("nodes", self.nodes.is_some()),
+            ("pairs", self.pairs.is_some()),
+            ("diagnostics", self.diagnostics.is_some()),
+        ];
+        if level == Level::Must {
+            let missing = projections
+                .into_iter()
+                .chain([("html", self.html.is_some())])
+                .filter_map(|(name, present)| (!present).then_some(name))
+                .collect::<Vec<_>>()
+                .join(", ");
+            if !missing.is_empty() {
+                return Err(format!("missing required projections: {missing}"));
+            }
+        } else if !projections.iter().any(|&(_, present)| present) {
+            return Err("no projections to compare".to_owned());
+        }
+        Ok(())
+    }
+}
+
 #[derive(Deserialize)]
 struct ExpectedDiagnostic {
     code: String,
@@ -609,17 +629,17 @@ fn run_vectors() -> Result<(), String> {
             .map_err(|err| format!("read {}: {err}", vector_path.display()))?;
         let vector: Vector = serde_json::from_str(&raw)
             .map_err(|err| format!("parse {}: {err}", vector_path.display()))?;
-        let level = Level::parse(&vector.meta.level)?;
         total += 1;
 
-        let mismatches = compare_vector(&vector)?;
+        let mismatches = compare_vector(&vector).unwrap_or_else(|err| vec![err]);
         if mismatches.is_empty() {
             continue;
         }
         let detail = mismatches.join(", ");
         failed += 1;
         eprintln!(
-            "  FAIL  [{level:?} {feature}] {name}: {detail}",
+            "  FAIL  [{level} {feature}] {name}: {detail}",
+            level = vector.meta.level,
             feature = vector.meta.feature,
             name = vector.name,
         );
@@ -629,7 +649,7 @@ fn run_vectors() -> Result<(), String> {
 
     if failed > 0 {
         return Err(format!(
-            "conformance vectors: {failed} vector projection(s) diverge from the specification"
+            "conformance vectors: {failed} vector(s) failed checks"
         ));
     }
     Ok(())
@@ -652,44 +672,56 @@ fn sorted_subdirectories(directory: &Path) -> Result<Vec<fs::DirEntry>, String> 
         .into_iter()
         .filter_map(|(entry, file_type)| file_type.is_dir().then_some(entry))
         .collect::<Vec<_>>();
+    if entries.is_empty() {
+        return Err(format!("no cases found in {}", directory.display()));
+    }
     entries.sort_by_key(fs::DirEntry::file_name);
     Ok(entries)
 }
 
+fn checked_snapshot(source: &str) -> Result<(aozora::Snapshot, Vec<ActualDiagnostic>), String> {
+    let tree = aozora::parse(source)
+        .map_err(|err| format!("parse failed: {err}"))?
+        .snapshot();
+    let actual = normalized_actual_diagnostics(&diagnostics(tree.diagnostics()))?;
+    Ok((tree, actual))
+}
+
 fn compare_vector(vector: &Vector) -> Result<Vec<String>, String> {
-    let doc = aozora::parse(vector.source.clone()).expect("source fits parser span limit");
-    let tree = doc.snapshot();
+    let level = Level::parse(&vector.meta.level)?;
+    vector.expected.validate(level)?;
+    let scope = match level {
+        Level::Must => "specification",
+        Level::Should | Level::May => "repository",
+    };
+    let (tree, actual_diagnostics) = checked_snapshot(&vector.source)?;
     let mut mismatches = Vec::new();
 
     if let Some(expected) = vector.expected.serialize.as_ref() {
         if tree.to_source() != *expected {
-            mismatches.push("serialize".to_owned());
+            mismatches.push(format!("{scope}: serialize"));
         }
-        if aozora::parse(expected.clone())
-            .expect("source fits parser span limit")
-            .snapshot()
-            .to_source()
-            != *expected
-        {
-            mismatches.push("serialize-fixed-point".to_owned());
+        let (reparsed, _) = checked_snapshot(expected)?;
+        if reparsed.to_source() != *expected {
+            mismatches.push("repository: serialize-fixed-point".to_owned());
         }
     }
     if let Some(expected) = &vector.expected.nodes {
         let actual = Value::Array(wire_data(&nodes(&tree))?);
-        mismatches.extend((actual != *expected).then(|| "nodes".to_owned()));
+        mismatches.extend((actual != *expected).then(|| format!("{scope}: nodes")));
     }
     if let Some(expected) = &vector.expected.pairs {
         let actual = Value::Array(wire_data(&pairs(&tree))?);
-        mismatches.extend((actual != *expected).then(|| "pairs".to_owned()));
+        mismatches.extend((actual != *expected).then(|| format!("{scope}: pairs")));
     }
-    if let Some(expected) = &vector.expected.diagnostics {
-        let actual = normalized_actual_diagnostics(&diagnostics(tree.diagnostics()))?;
-        mismatches
-            .extend((!diagnostics_match(expected, &actual)).then(|| "diagnostics".to_owned()));
+    if let Some(expected) = &vector.expected.diagnostics
+        && !diagnostics_match(expected, &actual_diagnostics)
+    {
+        mismatches.push(format!("{scope}: diagnostics"));
     }
 
     if let Some(expected) = vector.expected.html.as_ref() {
-        mismatches.extend((tree.to_html() != *expected).then(|| "html".to_owned()));
+        mismatches.extend((tree.to_html() != *expected).then(|| "repository: html".to_owned()));
     }
 
     Ok(mismatches)
@@ -707,13 +739,13 @@ fn wire_data(json: &str) -> Result<Vec<Value>, String> {
 fn normalized_actual_diagnostics(wire_json: &str) -> Result<Vec<ActualDiagnostic>, String> {
     let mut out = Vec::new();
     for entry in wire_data(wire_json)? {
-        if entry.get("source").and_then(Value::as_str) == Some("internal") {
-            continue;
-        }
         let kind = entry
             .get("kind")
             .and_then(Value::as_str)
             .ok_or("diagnostic wire entry missing `kind`")?;
+        if entry.get("source").and_then(Value::as_str) == Some("internal") {
+            return Err(format!("internal diagnostic: {kind}"));
+        }
         let severity = entry
             .get("severity")
             .and_then(Value::as_str)
@@ -835,6 +867,17 @@ mod tests {
     }
 
     #[test]
+    fn conformance_discovery_rejects_empty_suites() {
+        let suite = tempfile::tempdir().expect("suite directory");
+        let root = suite.path();
+        fs::write(root.join("README.md"), "").expect("non-case file");
+        assert!(sorted_subdirectories(root).is_err_and(|err| err.contains("no cases")));
+        fs::create_dir(root.join("plain_text")).expect("case directory");
+        let cases = sorted_subdirectories(root).expect("non-empty suite");
+        assert_eq!(cases.len(), 1);
+    }
+
+    #[test]
     fn build_summary_empty_is_all_zero() {
         let summary = build_summary(Vec::new(), "rust");
         assert_eq!(summary.total, 0, "no cases");
@@ -898,17 +941,16 @@ mod tests {
     }
 
     #[test]
-    fn normalized_actual_diagnostics_kebabs_kind_and_drops_internal() {
+    fn normalized_actual_diagnostics_kebabs_kind_and_rejects_internal() {
         let wire = serde_json::json!({
             "schemaVersion": SCHEMA_VERSION,
             "data": [
-                { "kind": "source_contains_pua", "severity": "warning", "source": "library", "span": { "start": 0, "end": 1 } },
-                { "kind": "self_check", "severity": "error", "source": "internal", "span": { "start": 2, "end": 3 } }
+                { "kind": "source_contains_pua", "severity": "warning", "source": "library", "span": { "start": 0, "end": 1 } }
             ]
         })
         .to_string();
         let out = normalized_actual_diagnostics(&wire).unwrap_or_else(|_| panic!("valid wire"));
-        assert_eq!(out.len(), 1, "internal-source diagnostic stripped");
+        assert_eq!(out.len(), 1);
         assert_eq!(
             out[0].code, "source-contains-pua",
             "snake_case → kebab-case code"
@@ -916,6 +958,15 @@ mod tests {
         assert_eq!(out[0].severity, "warning", "severity preserved");
         assert_eq!(out[0].span.start, 0, "span start parsed");
         assert_eq!(out[0].span.end, 1, "span end parsed");
+
+        let internal = serde_json::json!({
+            "schemaVersion": SCHEMA_VERSION,
+            "data": [
+                { "kind": "self_check", "severity": "error", "source": "internal", "span": { "start": 2, "end": 3 } }
+            ]
+        });
+        let result = normalized_actual_diagnostics(&internal.to_string());
+        assert!(result.is_err_and(|err| err.contains("internal diagnostic") && err.contains("self_check")));
     }
 
     #[test]
@@ -1011,7 +1062,7 @@ mod tests {
             name: "v".to_owned(),
             meta: VectorMeta {
                 feature: "f".to_owned(),
-                level: "must".to_owned(),
+                level: "should".to_owned(),
             },
             source: source.to_owned(),
             expected,
@@ -1029,18 +1080,46 @@ mod tests {
     }
 
     #[test]
-    fn compare_vector_no_expectations_is_no_mismatch() {
-        let v = vector("plain text", empty_expected());
-        let mismatches = compare_vector(&v).expect("compare runs");
-        assert!(mismatches.is_empty(), "nothing pinned → no diff");
+    fn compare_vector_requires_projections_by_level() {
+        let mut v = vector("x", empty_expected());
+        for level in ["should", "may", "must"] {
+            level.clone_into(&mut v.meta.level);
+            let err = compare_vector(&v).expect_err("empty vector");
+            assert!(err.contains("projections"), "{level}: {err}");
+        }
+
+        let required = serde_json::json!({
+            "serialize": "x", "nodes": [], "pairs": [], "diagnostics": [], "html": "<p>x</p>\n"
+        });
+        for key in ["serialize", "nodes", "pairs", "diagnostics", "html"] {
+            let mut incomplete = required.clone();
+            incomplete.as_object_mut().expect("map").remove(key);
+            v.expected = serde_json::from_value(incomplete).expect("partial projections");
+            assert!(err_of(compare_vector(&v)).contains(key), "missing {key}");
+        }
+
+        v.expected = serde_json::from_value(required).expect("explicit empty arrays");
+        assert_eq!(
+            compare_vector(&v).expect("complete vector"),
+            Vec::<String>::new()
+        );
+        v.expected.html = Some(String::new());
+        v.source = "字《じ》".to_owned();
+        assert_eq!(
+            compare_vector(&v).expect("non-empty projections"),
+            [
+                "specification: serialize",
+                "specification: nodes",
+                "specification: pairs",
+                "repository: html"
+            ]
+        );
     }
 
     #[test]
     fn compare_vector_matching_serialize_passes() {
-        let doc = aozora::parse("plain text".to_owned()).expect("source fits parser span limit");
-        let expected_serialize = doc.snapshot().to_source();
         let mut exp = empty_expected();
-        exp.serialize = Some(expected_serialize);
+        exp.serialize = Some("plain text".to_owned());
         let v = vector("plain text", exp);
         let mismatches = compare_vector(&v).expect("compare runs");
         assert!(
@@ -1055,19 +1134,18 @@ mod tests {
         exp.serialize = Some("definitely-not-the-real-serialization".to_owned());
         let v = vector("plain text", exp);
         let mismatches = compare_vector(&v).expect("compare runs");
-        assert!(
-            mismatches.contains(&"serialize".to_owned()),
-            "serialize drift flagged: {mismatches:?}"
-        );
+        assert_eq!(mismatches, ["repository: serialize"]);
     }
 
     #[test]
     fn compare_vector_html_drift_is_reported() {
         let mut exp = empty_expected();
         exp.html = Some("<not-the-real-html/>".to_owned());
-        let v = vector("plain text", exp);
+        let mut v = vector("plain text", exp);
+        assert!(compare_vector(&v).is_err_and(|error| error.contains("projections")));
+        v.expected.serialize = Some(v.source.clone());
         let mismatches = compare_vector(&v).expect("compare runs");
-        assert!(mismatches.contains(&"html".to_owned()));
+        assert_eq!(mismatches, ["repository: html"]);
     }
 
     #[test]

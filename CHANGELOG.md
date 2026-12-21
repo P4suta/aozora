@@ -11,6 +11,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Ship the optional canonical notation stylesheet with the `aozora-wasm` npm package.
 
+### Changed
+
+- Treat `DirectiveNormalization::Degraded` as `Canonical` in `Snapshot::to_source_with`.
+  Earlier versions applied lossy directive reductions when saving.
+  For temporary display, pass `RenderOptions::default().directives(DirectiveNormalization::Degraded)` to `Snapshot::to_html_with`.
+- Preserve the original input on default recovery from unclosed brackets, mismatched closing annotations, and nested ruby, including a BOM and CRLF line endings.
+  Use `Snapshot::to_source_verbatim` to preserve the input regardless of diagnostics.
+- Reject oversized sanitized text and intermediate edits with `ParseError::SourceTooLarge` or `EditError::SourceTooLarge`.
+  A failed edit leaves the document unchanged.
+- Include `ヶ` and `〇` in implicit kanji ruby bases.
+  Formatting `｜市ヶ谷《いちがや》` can omit `｜`, leaving older readers to attach the reading only to `谷`.
+  Keep original files for rollback and upgrade all readers before reformatting shared files.
+- Emit one `combineUpright` node for paired upright markers enclosing a direct gaiji reference on the same line.
+  Update expected node ranges and HTML for affected documents.
+
 ### Fixed
 
 - Emit resolved Unicode gaiji text in Pandoc projections instead of Rust debug representations.

@@ -12,8 +12,22 @@ const LIGATURE_BYTE_LEN: usize = 3;
 const DECIMAL_RADIX: usize = 10;
 
 use crate::syntax::format::AccentMark;
+use crate::syntax::{RubyBaseClass, ruby_base_class};
 
-#[cfg(test)]
+pub(crate) fn ruby_word(text: &str) -> Option<&str> {
+    let body = text.strip_prefix('〔')?.strip_suffix('〕')?;
+    let mut accented = false;
+    for ch in body.chars() {
+        if ruby_base_class(ch) != Some(RubyBaseClass::Latin) {
+            return None;
+        }
+        if !accented && !ch.is_ascii() {
+            accented = ACCENT_TABLE.iter().any(|&(_, composed)| ch == composed);
+        }
+    }
+    accented.then_some(body)
+}
+
 pub(crate) const ACCENT_TABLE: &[(&str, char)] = &[
     ("ae&", 'æ'),
     ("AE&", 'Æ'),
@@ -494,6 +508,17 @@ fn resolve_occurrence(run: &str, letter: char, pos: DotPosition, occ: Occ) -> Op
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn accented_word_accepts_latin_letters_outside_the_composition_table() {
+        assert_eq!(ruby_word("〔Éṽe〕"), Some("Éṽe"));
+        assert_eq!(ruby_word("〔ṽe〕"), None);
+        assert_eq!(ruby_word("〔É猫〕"), None);
+        for &(_, composed) in ACCENT_TABLE {
+            let text = format!("〔{composed}〕");
+            assert!(ruby_word(&text).is_some(), "{text}");
+        }
+    }
 
     #[test]
     fn table_size_is_pinned_to_spec_count() {

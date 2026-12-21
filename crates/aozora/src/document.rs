@@ -36,6 +36,8 @@ use crate::splice::Coupling;
 use crate::syntax::ast::{ContainerPair as AstContainerPair, Node, NodeRef, NodeStore};
 use crate::syntax::{DirectiveKind, NodeKind, RegionFormat, RubySide};
 
+mod rules;
+
 /// Configurable parser for Aozora source.
 #[derive(Debug, Clone, Copy)]
 pub struct Parser {
@@ -61,14 +63,21 @@ impl Parser {
     ///
     /// # Errors
     ///
-    /// Returns [`ParseError::SourceTooLarge`] when the UTF-8 source cannot be
-    /// represented by the parser's `u32` spans.
+    /// Returns [`ParseError::SourceTooLarge`] if the input or sanitized text exceeds the span limit.
     pub fn parse(self, source: impl Into<Arc<str>>) -> Result<Document, ParseError> {
         let source = source.into();
-        if source.len() > self.max_source_bytes {
+        if !rules::fits(source.len(), self.max_source_bytes) {
             return Err(ParseError::SourceTooLarge { len: source.len() });
         }
-        Ok(Document::from_parts(source))
+        let output = self.lex(&source)?;
+        Ok(Document::from_parts(self, source, output))
+    }
+
+    fn lex(self, source: &Arc<str>) -> Result<LexOutput, ParseError> {
+        lex_shared(Arc::clone(source), |len| {
+            rules::fits(len, self.max_source_bytes)
+        })
+        .map_err(|len| ParseError::SourceTooLarge { len })
     }
 }
 
@@ -814,20 +823,17 @@ struct ParagraphSnapshot {
 /// Owns the source buffer and parsed state. [`Document::snapshot`] shares the
 /// immutable state with a [`Snapshot`] through reference-counted storage.
 pub struct Document {
+    parser: Parser,
     state: Arc<SnapshotState>,
 }
 
 impl Document {
-    fn from_parts(source: Arc<str>) -> Self {
-        let output = lex_shared(Arc::clone(&source));
+    fn from_parts(parser: Parser, source: Arc<str>, output: LexOutput) -> Self {
         #[cfg(not(target_arch = "wasm32"))]
-        {
-            Self::from_output(source, None, output, SnapshotCache::default())
-        }
+        let state = Self::from_output(source, None, output, SnapshotCache::default());
         #[cfg(target_arch = "wasm32")]
-        {
-            Self::from_output(source, output, SnapshotCache::default())
-        }
+        let state = Self::from_output(source, output, SnapshotCache::default());
+        Self { parser, state }
     }
 
     fn from_output(
@@ -835,16 +841,14 @@ impl Document {
         #[cfg(not(target_arch = "wasm32"))] rope: Option<Rope>,
         output: LexOutput,
         cache: SnapshotCache,
-    ) -> Self {
-        Self {
-            state: Arc::new(SnapshotState {
-                source,
-                #[cfg(not(target_arch = "wasm32"))]
-                rope,
-                output,
-                cache,
-            }),
-        }
+    ) -> Arc<SnapshotState> {
+        Arc::new(SnapshotState {
+            source,
+            #[cfg(not(target_arch = "wasm32"))]
+            rope,
+            output,
+            cache,
+        })
     }
 
     pub(crate) fn new(source: impl Into<Arc<str>>) -> Self {
@@ -871,8 +875,9 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// Returns an [`EditError`] when any range is invalid or the batch is not
-    /// sorted and disjoint. The document remains unchanged.
+    /// Invalid, unsorted, or overlapping ranges return an [`EditError`].
+    /// Each edit must keep the source and sanitized text within the span limit.
+    /// The document remains unchanged on failure.
     pub fn edit(&mut self, edits: impl IntoIterator<Item = TextEdit>) -> Result<(), EditError> {
         let edits: Vec<TextEdit> = edits.into_iter().collect();
         self.validate_edits(&edits)?;
@@ -880,10 +885,11 @@ impl Document {
             return Ok(());
         }
         let mut next = Self {
+            parser: self.parser,
             state: Arc::clone(&self.state),
         };
         for edit in edits.iter().rev() {
-            next.edit_one(edit);
+            next.edit_one(edit)?;
         }
         #[cfg(debug_assertions)]
         debug_assert_incremental_matches_full_reparse(self.state.source(), &next, &edits);
@@ -891,7 +897,7 @@ impl Document {
         Ok(())
     }
 
-    fn edit_one(&mut self, edit: &TextEdit) {
+    fn edit_one(&mut self, edit: &TextEdit) -> Result<(), EditError> {
         #[cfg(not(target_arch = "wasm32"))]
         let rope = self.apply_edits(slice::from_ref(edit));
         #[cfg(not(target_arch = "wasm32"))]
@@ -900,7 +906,7 @@ impl Document {
             apply_edits_to_source(self.state.source(), slice::from_ref(edit)),
             "rope and source edit application must agree"
         );
-        let ParsedEdit { mut source, output } = self.parse_after_edit(edit);
+        let ParsedEdit { mut source, output } = self.parse_after_edit(edit)?;
         let cache = if self.state.cache.paragraphs.get().is_some() {
             let contiguous = source.get_or_insert_with(|| {
                 #[cfg(not(target_arch = "wasm32"))]
@@ -917,14 +923,15 @@ impl Document {
         #[cfg(not(target_arch = "wasm32"))]
         let source = source.unwrap_or_else(|| Arc::from(rope.to_string()));
         #[cfg(not(target_arch = "wasm32"))]
-        let next = Self::from_output(source, Some(rope), output, cache);
+        let state = Self::from_output(source, Some(rope), output, cache);
         #[cfg(target_arch = "wasm32")]
-        let next = Self::from_output(
+        let state = Self::from_output(
             source.expect("wasm edits retain contiguous source"),
             output,
             cache,
         );
-        *self = next;
+        self.state = state;
+        Ok(())
     }
 
     fn validate_edits(&self, edits: &[TextEdit]) -> Result<(), EditError> {
@@ -946,9 +953,15 @@ impl Document {
             }
             previous_end = edit.range.end;
         }
-        let capacity = replacement_capacity(self.state.source().len(), edits);
-        if u32::try_from(capacity).is_err() {
-            return Err(EditError::SourceTooLarge);
+        let mut len = self.source().len();
+        for edit in edits.iter().rev() {
+            len = rules::edited_length(
+                len,
+                edit.range.len(),
+                edit.replacement.len(),
+                self.parser.max_source_bytes,
+            )
+            .ok_or(EditError::SourceTooLarge)?;
         }
         Ok(())
     }
@@ -973,7 +986,7 @@ impl Document {
         rope
     }
 
-    fn parse_after_edit(&self, edit: &TextEdit) -> ParsedEdit {
+    fn parse_after_edit(&self, edit: &TextEdit) -> Result<ParsedEdit, EditError> {
         let map = self.state.cache.coordinate_map.get_or_init(|| {
             CoordinateMap::new(
                 self.state.source(),
@@ -982,6 +995,7 @@ impl Document {
             )
         });
         if let Some(sanitized) = self.sanitize_after_edit(edit, map)
+            && rules::fits(sanitized.text.len(), self.parser.max_source_bytes)
             && diagnostics_allow_incremental(&self.state.output.diagnostics)
             && let Some(incremental) = reparse(
                 &self.state.output,
@@ -990,16 +1004,19 @@ impl Document {
                 sanitized.source_unchanged,
             )
         {
-            return ParsedEdit {
+            return Ok(ParsedEdit {
                 source: sanitized.source,
                 output: incremental.output,
-            };
+            });
         }
         let source = self.edited_source(edit);
-        ParsedEdit {
-            output: lex_shared(Arc::clone(&source)),
+        Ok(ParsedEdit {
+            output: self
+                .parser
+                .lex(&source)
+                .map_err(|_| EditError::SourceTooLarge)?,
             source: Some(source),
-        }
+        })
     }
 
     fn sanitize_after_edit(
@@ -1526,7 +1543,7 @@ impl Snapshot {
     #[must_use]
     pub fn to_source_with(&self, options: SerializeOptions) -> String {
         if should_recover_verbatim(
-            options.directives == DirectiveNormalization::Off,
+            options == SerializeOptions::default(),
             requires_verbatim_recovery(&self.state.output),
         ) {
             self.source().to_owned()
@@ -1923,6 +1940,55 @@ mod tests {
         let d = Document::new("plain");
         let t = d.snapshot();
         assert!(t.diagnostics().is_empty());
+    }
+
+    #[test]
+    fn edits_reject_oversized_intermediate_sources_atomically() {
+        let parser = Parser {
+            max_source_bytes: 3,
+        };
+        let mut doc = parser.parse("abc").expect("at the limit");
+        let before = doc.snapshot();
+        let edits = [TextEdit::new(0..1, ""), TextEdit::new(3..3, "d")];
+        assert_eq!(doc.edit(edits), Err(EditError::SourceTooLarge));
+        assert!(Arc::ptr_eq(&doc.state, &before.state));
+        assert_eq!(doc.source(), "abc");
+        let edits = [TextEdit::new(0..0, "d"), TextEdit::new(2..3, "")];
+        doc.edit(edits).expect("delete before inserting");
+        assert_eq!(doc.source(), "dab");
+        assert_eq!(before.source(), "abc");
+    }
+
+    #[test]
+    fn sanitized_lengths_bound_parsing_and_atomic_edits() {
+        let prefix = "a\n---------";
+        let rule = "a\n---------- ";
+        let parser = Parser {
+            max_source_bytes: rule.len(),
+        };
+        let expanded = "a\n\n---------- ";
+        assert_eq!(
+            parser.parse(rule).err(),
+            Some(ParseError::SourceTooLarge {
+                len: expanded.len()
+            })
+        );
+        let source = format!("{prefix}xZ");
+        let mut doc = parser.parse(source.clone()).expect("at the limit");
+        let before = doc.snapshot();
+        let split = prefix.len() + 1;
+        let edits = [
+            TextEdit::new(prefix.len()..split, "-"),
+            TextEdit::new(split..source.len(), " "),
+        ];
+        assert_eq!(doc.edit(edits), Err(EditError::SourceTooLarge));
+        assert!(Arc::ptr_eq(&doc.state, &before.state));
+        assert_eq!(doc.source(), source);
+        let exact = Parser {
+            max_source_bytes: expanded.len(),
+        };
+        let doc = exact.parse(rule).expect("exact expanded limit");
+        assert_eq!(doc.snapshot().normalized_source(), expanded);
     }
 
     #[test]
@@ -2626,6 +2692,48 @@ mod tests {
     }
 
     #[test]
+    fn degraded_rendering_cannot_rewrite_saved_source() {
+        use crate::syntax::degraded::DEGRADED_SAMPLES;
+
+        let source = "甲［＃「甲」は縦中横、行右小書き］";
+        let view = parse(source).expect("valid source").snapshot();
+        let mode = DirectiveNormalization::Degraded;
+        assert!(
+            view.to_html_with(RenderOptions::default().directives(mode))
+                .contains("aozora-combine-upright")
+        );
+        for body in DEGRADED_SAMPLES {
+            let text = format!("甲［＃{body}］");
+            let snapshot = parse(text.as_str()).expect("valid source").snapshot();
+            assert_eq!(
+                snapshot.to_source_with(SerializeOptions::default().directives(mode)),
+                text
+            );
+        }
+    }
+
+    #[test]
+    fn malformed_notation_preserves_unsanitized_bytes() {
+        for body in [
+            "［＃閉じない",
+            "［＃ここから2字下げ］本文［＃ここで地付き終わり］",
+            "｜漢《か《ん》じ》",
+            "［＃縦中横］※［＃ローマ数字1、1-13-21］",
+        ] {
+            let source = format!("\u{feff}〔e'〕\r\n{body}\r\n市ヶ谷《いちがや》");
+            let view = parse(source.as_str()).expect("valid source").snapshot();
+            assert_ne!(view.normalized_source(), source);
+            assert_eq!(view.to_source().as_bytes(), source.as_bytes());
+            assert_eq!(
+                view.to_source_with(SerializeOptions::default()).as_bytes(),
+                source.as_bytes()
+            );
+            let ruby = view.rubies().last().expect("ruby after recovery");
+            assert_eq!(view.slice(ruby.span()), Some("市ヶ谷《いちがや》"));
+        }
+    }
+
+    #[test]
     fn malformed_recovery_preserves_original_source_coordinates() {
         let source = "\u{feff}〔e'〕［＃閉じない\r\n次";
         let snapshot = Document::new(source).snapshot();
@@ -2634,8 +2742,70 @@ mod tests {
     }
 
     #[test]
+    fn ruby_ranges_survive_serialization() {
+        for (source, prefix, base, reading) in [
+            ("市ヶ谷《いちがや》", "", "市ヶ谷", "いちがや"),
+            ("数ヶ所《かしょ》", "", "数ヶ所", "かしょ"),
+            ("数｜ヶ所《かしょ》", "数", "ヶ所", "かしょ"),
+            ("数ヵ所《かしょ》", "数ヵ", "所", "かしょ"),
+            ("アヵナ《よみ》", "", "アヵナ", "よみ"),
+            ("一〇《X》", "", "一〇", "X"),
+        ] {
+            let original = parse(source).expect("valid source").snapshot();
+            let saved = original.to_source();
+            assert_eq!(saved, source);
+            for snapshot in [original, parse(saved).expect("valid source").snapshot()] {
+                assert!(snapshot.diagnostics().is_empty());
+                let mut rubies = snapshot.rubies();
+                let ruby = rubies.next().expect("one ruby");
+                assert!(rubies.next().is_none());
+                assert_eq!(ruby.base(), Some(base));
+                assert_eq!(ruby.reading(), Some(reading));
+                assert_eq!(snapshot.slice(ruby.span()), source.strip_prefix(prefix));
+                assert_eq!(
+                    snapshot.to_html(),
+                    format!(
+                        "<p>{prefix}<ruby>{base}<rp>(</rp><rt>{reading}</rt><rp>)</rp></ruby></p>\n"
+                    )
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn ruby_keeps_the_ideographic_iteration_mark_with_its_kanji() {
+        let glyph = r#"<span class="aozora-gaiji" data-codepoint="U+303B">〻</span>"#;
+        for (prefix, base, locator, reading) in [
+            ("", "益", "面区点番号1-2-22", "ますます"),
+            ("", "益", "面区点番号1-2-22、33-3", "ますます"),
+            ("", "益", "1-2-22", "ますます"),
+            ("", "各", "1-2-22", "おのおの"),
+            ("益", "", "1-2-22", "ますます"),
+            ("各", "", "1-2-22", "おのおの"),
+        ] {
+            let marker = if prefix.is_empty() { "" } else { "｜" };
+            let source = format!("{prefix}{marker}{base}※［＃二の字点、{locator}］《{reading}》");
+            let saved = source.replace("二の字点", "「二の字点」");
+            let html = format!(
+                "<p>{prefix}<ruby>{base}{glyph}<rp>(</rp><rt>{reading}</rt><rp>)</rp></ruby></p>\n"
+            );
+            for input in [&source, &saved] {
+                let view = parse(input.as_str()).expect("valid source").snapshot();
+                let mut rubies = view.rubies();
+                let ruby = rubies.next().expect("one ruby");
+                assert!(rubies.next().is_none());
+                assert_eq!(view.slice(ruby.span()), input.strip_prefix(prefix));
+                assert_eq!(ruby.reading(), Some(reading));
+                assert!(view.diagnostics().is_empty(), "{input}");
+                assert_eq!(view.to_html(), html);
+                assert_eq!(view.to_source(), saved);
+            }
+        }
+    }
+
+    #[test]
     fn snapshot_separates_literal_markup_from_semantic_nodes() {
-        let snapshot = Document::new("｜青梅《おうめ》 六ヶ《むつか》 ｜ ［＃閉じない").snapshot();
+        let snapshot = Document::new("｜青梅《おうめ》 ・《点》 ｜ ［＃閉じない").snapshot();
         let literal = snapshot.literal_markup();
         assert_eq!(literal.len(), 3);
         assert_eq!(literal[0].kind(), LiteralMarkupKind::RubyDelimiters);

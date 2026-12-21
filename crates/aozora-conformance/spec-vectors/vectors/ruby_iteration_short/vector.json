@@ -1,0 +1,23 @@
+{
+  "name": "ruby_iteration_short",
+  "meta": {
+    "feature": "ruby",
+    "level": "must",
+    "spec_section": "6.1",
+    "corpus": {"work": "作品/小野梓/祝東京専門学校之開校.txt"},
+    "note": "[provenance:hand-derived §6.1 + §6.4 + AOZORA input manual §4-1 + JIS X 0213 2026-12-21] The short address identifies the same JIS X 0213 cell as the prefixed address."
+  },
+  "source": "益※［＃二の字点、1-2-22］《ますます》\n",
+  "expected": {
+    "html": "<p><ruby>益<span class=\"aozora-gaiji\" data-codepoint=\"U+303B\">〻</span><rp>(</rp><rt>ますます</rt><rp>)</rp></ruby></p>\n",
+    "serialize": "益※［＃「二の字点」、1-2-22］《ますます》\n",
+    "nodes": [
+      {"kind": "ruby", "span": {"start": 0, "end": 54}}
+    ],
+    "pairs": [
+      {"kind": "bracket", "open": {"start": 6, "end": 9}, "close": {"start": 33, "end": 36}},
+      {"kind": "ruby", "open": {"start": 36, "end": 39}, "close": {"start": 51, "end": 54}}
+    ],
+    "diagnostics": []
+  }
+}
