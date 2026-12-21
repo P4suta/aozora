@@ -69,7 +69,7 @@ export function getWrapCommand(id: string): Command | null {
       const { from, to } = view.state.selection.main;
       const selected = view.state.sliceDoc(from, to);
       const insert = importSelection(format, selected);
-      if (insert === selected) return false;
+      if (insert === selected) return true;
       view.dispatch({
         changes: { from, to, insert },
         selection: { anchor: from, head: from + insert.length },

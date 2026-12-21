@@ -1,6 +1,9 @@
+import { EditorState } from '@codemirror/state';
+import type { EditorView } from '@codemirror/view';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, it } from 'vitest';
 import { aozoraPlaygroundAdapter } from './adapter';
+import { getWrapCommand } from './editor/wrapCommands';
 import * as controller from './editor-controller';
 
 async function testDocument(): Promise<Document> {
@@ -94,4 +97,20 @@ it('explains how to convert the downloaded file with local Pandoc', () => {
   );
   expect(section?.body.en).toContain('locally');
   expect(section?.body.ja).toContain('端末');
+});
+
+it('offers supported exports and handles empty import selections', async () => {
+  const commands = aozoraPlaygroundAdapter.commands;
+  expect(commands.some((command) => command.id === 'aozora.export.pdf')).toBe(
+    typeof globalThis.print === 'function',
+  );
+  const doc = await testDocument();
+  if (!doc.defaultView?.print) {
+    expect(controller.exportDocument('pdf', doc, '空', '<p>空</p>')).toBe(
+      false,
+    );
+  }
+  const state = EditorState.create({ doc: '本文' });
+  const command = getWrapCommand('aozora.import.markdown');
+  expect(command?.({ state } as EditorView)).toBe(true);
 });

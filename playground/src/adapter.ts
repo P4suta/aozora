@@ -169,11 +169,16 @@ export const aozoraPlaygroundAdapter: PlaygroundAdapter = {
   },
   samples,
   guide,
-  commands: Object.entries(commandLabels).map(([id, label]) => ({
-    id,
-    label,
-    ...(commandShortcuts[id] ? { shortcut: commandShortcuts[id] } : {}),
-  })),
+  commands: Object.entries(commandLabels)
+    .filter(
+      ([id]) =>
+        id !== 'aozora.export.pdf' || typeof globalThis.print === 'function',
+    )
+    .map(([id, label]) => ({
+      id,
+      label,
+      ...(commandShortcuts[id] ? { shortcut: commandShortcuts[id] } : {}),
+    })),
   settings: [
     {
       id: 'halfWidthConversion',

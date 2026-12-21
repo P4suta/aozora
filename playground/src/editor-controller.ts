@@ -41,14 +41,19 @@ export function exportDocument(
 ) {
   if (format !== 'txt' && html === undefined) return false;
   if (format === 'pdf') {
+    if (!doc.defaultView?.print) return false;
     const frame = doc.createElement('iframe');
     frame.hidden = true;
     doc.body.append(frame);
-    const paper = frame.contentDocument!;
+    const paper = frame.contentDocument;
+    const printer = frame.contentWindow;
+    if (!paper || !printer?.print) {
+      frame.remove();
+      return false;
+    }
     paper.documentElement.lang = 'ja';
     paper.title = 'Aozora';
     paper.body.replaceChildren(exportPage(doc, html!));
-    const printer = frame.contentWindow!;
     printer.addEventListener('afterprint', () => frame.remove(), {
       once: true,
     });
