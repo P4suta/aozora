@@ -36,6 +36,8 @@ use crate::splice::Coupling;
 use crate::syntax::ast::{ContainerPair as AstContainerPair, Node, NodeRef, NodeStore};
 use crate::syntax::{DirectiveKind, NodeKind, RegionFormat, RubySide};
 
+mod rules;
+
 /// Configurable parser for Aozora source.
 #[derive(Debug, Clone, Copy)]
 pub struct Parser {
@@ -65,10 +67,10 @@ impl Parser {
     /// represented by the parser's `u32` spans.
     pub fn parse(self, source: impl Into<Arc<str>>) -> Result<Document, ParseError> {
         let source = source.into();
-        if source.len() > self.max_source_bytes {
+        if !rules::fits(source.len(), self.max_source_bytes) {
             return Err(ParseError::SourceTooLarge { len: source.len() });
         }
-        Ok(Document::from_parts(source))
+        Ok(Document::from_parts(self, source))
     }
 }
 
@@ -814,20 +816,18 @@ struct ParagraphSnapshot {
 /// Owns the source buffer and parsed state. [`Document::snapshot`] shares the
 /// immutable state with a [`Snapshot`] through reference-counted storage.
 pub struct Document {
+    parser: Parser,
     state: Arc<SnapshotState>,
 }
 
 impl Document {
-    fn from_parts(source: Arc<str>) -> Self {
+    fn from_parts(parser: Parser, source: Arc<str>) -> Self {
         let output = lex_shared(Arc::clone(&source));
         #[cfg(not(target_arch = "wasm32"))]
-        {
-            Self::from_output(source, None, output, SnapshotCache::default())
-        }
+        let state = Self::from_output(source, None, output, SnapshotCache::default());
         #[cfg(target_arch = "wasm32")]
-        {
-            Self::from_output(source, output, SnapshotCache::default())
-        }
+        let state = Self::from_output(source, output, SnapshotCache::default());
+        Self { parser, state }
     }
 
     fn from_output(
@@ -835,16 +835,14 @@ impl Document {
         #[cfg(not(target_arch = "wasm32"))] rope: Option<Rope>,
         output: LexOutput,
         cache: SnapshotCache,
-    ) -> Self {
-        Self {
-            state: Arc::new(SnapshotState {
-                source,
-                #[cfg(not(target_arch = "wasm32"))]
-                rope,
-                output,
-                cache,
-            }),
-        }
+    ) -> Arc<SnapshotState> {
+        Arc::new(SnapshotState {
+            source,
+            #[cfg(not(target_arch = "wasm32"))]
+            rope,
+            output,
+            cache,
+        })
     }
 
     pub(crate) fn new(source: impl Into<Arc<str>>) -> Self {
@@ -880,6 +878,7 @@ impl Document {
             return Ok(());
         }
         let mut next = Self {
+            parser: self.parser,
             state: Arc::clone(&self.state),
         };
         for edit in edits.iter().rev() {
@@ -917,14 +916,14 @@ impl Document {
         #[cfg(not(target_arch = "wasm32"))]
         let source = source.unwrap_or_else(|| Arc::from(rope.to_string()));
         #[cfg(not(target_arch = "wasm32"))]
-        let next = Self::from_output(source, Some(rope), output, cache);
+        let state = Self::from_output(source, Some(rope), output, cache);
         #[cfg(target_arch = "wasm32")]
-        let next = Self::from_output(
+        let state = Self::from_output(
             source.expect("wasm edits retain contiguous source"),
             output,
             cache,
         );
-        *self = next;
+        self.state = state;
     }
 
     fn validate_edits(&self, edits: &[TextEdit]) -> Result<(), EditError> {
@@ -946,9 +945,15 @@ impl Document {
             }
             previous_end = edit.range.end;
         }
-        let capacity = replacement_capacity(self.state.source().len(), edits);
-        if u32::try_from(capacity).is_err() {
-            return Err(EditError::SourceTooLarge);
+        let mut len = self.source().len();
+        for edit in edits.iter().rev() {
+            len = rules::edited_length(
+                len,
+                edit.range.len(),
+                edit.replacement.len(),
+                self.parser.max_source_bytes,
+            )
+            .ok_or(EditError::SourceTooLarge)?;
         }
         Ok(())
     }
@@ -1923,6 +1928,23 @@ mod tests {
         let d = Document::new("plain");
         let t = d.snapshot();
         assert!(t.diagnostics().is_empty());
+    }
+
+    #[test]
+    fn edits_reject_oversized_intermediate_sources_atomically() {
+        let parser = Parser {
+            max_source_bytes: 3,
+        };
+        let mut doc = parser.parse("abc").expect("at the limit");
+        let before = doc.snapshot();
+        let edits = [TextEdit::new(0..1, ""), TextEdit::new(3..3, "d")];
+        assert_eq!(doc.edit(edits), Err(EditError::SourceTooLarge));
+        assert!(Arc::ptr_eq(&doc.state, &before.state));
+        assert_eq!(doc.source(), "abc");
+        let edits = [TextEdit::new(0..0, "d"), TextEdit::new(2..3, "")];
+        doc.edit(edits).expect("delete before inserting");
+        assert_eq!(doc.source(), "dab");
+        assert_eq!(before.source(), "abc");
     }
 
     #[test]
