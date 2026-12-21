@@ -926,15 +926,15 @@ jobs:
             \( -name 'libaozora_ffi.so' -o -name 'libaozora_ffi.a' -o -name 'aozora.h' \) \
             -exec cp {} target/release-ready/ \;
           cp target/release-ready-build/crates/*.crate target/release-ready/
-          mkdir -p target/go-sdk/aozora-go
-          cp -R crates/aozora-go/. target/go-sdk/aozora-go/
-          mkdir -p target/go-sdk/aozora-go/testdata
+          go_stage="$(mktemp -d)"
+          cp -R crates/aozora-go "$go_stage/"
+          mkdir -p "$go_stage/aozora-go/testdata"
           cp -R crates/aozora-conformance/fixtures/render \
-            target/go-sdk/aozora-go/testdata/render
-          cp LICENSE-APACHE LICENSE-MIT NOTICE target/go-sdk/aozora-go/
-          cmp target/go-sdk/aozora-go/aozora.wasm \
+            "$go_stage/aozora-go/testdata/"
+          cp LICENSE-APACHE LICENSE-MIT NOTICE "$go_stage/aozora-go/"
+          cmp "$go_stage/aozora-go/aozora.wasm" \
             target/release-ready/aozora.wasm
-          tar -C target/go-sdk -czf target/release-ready/aozora-go.tar.gz aozora-go
+          tar -C "$go_stage" -czf target/release-ready/aozora-go.tar.gz aozora-go
           version="$(awk -F' *= *' '/^version = / { gsub(/"/, "", $2); print $2; exit }' Cargo.toml)"
           (cd crates/aozora-go && bash ../../scripts/go-sbom.sh "$version") \
             > target/release-ready/aozora-go.cdx.json
