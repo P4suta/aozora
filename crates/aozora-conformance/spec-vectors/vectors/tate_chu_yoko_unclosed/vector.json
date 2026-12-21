@@ -1,0 +1,24 @@
+{
+  "name": "tate_chu_yoko_unclosed",
+  "meta": {
+    "feature": "tate_chu_yoko",
+    "level": "must",
+    "spec_section": "6.3",
+    "note": "[provenance:hand-derived §6.3 + AOZORA-ANNOTATION 2026-12-21] A missing end marker leaves the gaiji outside any combined run."
+  },
+  "source": "［＃縦中横］※［＃「ローマ数字1」、1-13-21］\n",
+  "expected": {
+    "html": "<p><span class=\"aozora-directive\" hidden>［＃縦中横］</span><span class=\"aozora-gaiji\" data-codepoint=\"U+2160\">Ⅰ</span></p>\n",
+    "serialize": "［＃縦中横］※［＃「ローマ数字1」、1-13-21］\n",
+    "nodes": [
+      {"kind": "directive", "span": {"start": 0, "end": 18}},
+      {"kind": "gaiji", "span": {"start": 18, "end": 62}}
+    ],
+    "pairs": [
+      {"kind": "bracket", "open": {"start": 0, "end": 3}, "close": {"start": 15, "end": 18}},
+      {"kind": "quote", "open": {"start": 27, "end": 30}, "close": {"start": 46, "end": 49}},
+      {"kind": "bracket", "open": {"start": 21, "end": 24}, "close": {"start": 59, "end": 62}}
+    ],
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "ruby_small_ka_boundary",
+  "meta": {
+    "feature": "ruby",
+    "level": "must",
+    "spec_section": "6.1",
+    "note": "[provenance:hand-derived §6.1 + AOZORA-ANNOTATION 2026-12-21] Small katakana ka ends the preceding kanji run."
+  },
+  "source": "数ヵ所《かしょ》\n",
+  "expected": {
+    "html": "<p>数ヵ<ruby>所<rp>(</rp><rt>かしょ</rt><rp>)</rp></ruby></p>\n",
+    "serialize": "数ヵ所《かしょ》\n",
+    "nodes": [
+      {"kind": "ruby", "span": {"start": 6, "end": 24}}
+    ],
+    "pairs": [
+      {"kind": "ruby", "open": {"start": 9, "end": 12}, "close": {"start": 21, "end": 24}}
+    ],
+    "diagnostics": []
+  }
+}
