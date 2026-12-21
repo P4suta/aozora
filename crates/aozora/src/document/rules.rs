@@ -10,7 +10,9 @@ pub(crate) fn edited_length(len: usize, cut: usize, added: usize, limit: usize) 
     (fits(len, limit) && fits(edited, limit)).then_some(edited)
 }
 
+/// `mutants::skip` applies because host tests omit Kani proofs.
 #[cfg(kani)]
+#[cfg_attr(test, mutants::skip)]
 mod proofs {
     use super::{edited_length, fits};
 
@@ -38,10 +40,27 @@ mod proofs {
     }
 }
 
+/// `mutants::skip` applies because host tests omit Kani controls.
 #[cfg(kani)]
+#[cfg_attr(test, mutants::skip)]
 mod rejecting_controls {
     #[kani::proof]
     fn accept_overflow() {
         assert!(super::edited_length(u32::MAX as usize, 0, 1, usize::MAX).is_some());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::edited_length;
+
+    #[test]
+    fn notation_rule_boundaries_require_both_lengths_to_fit() {
+        assert_eq!(edited_length(4, 2, 3, 5), Some(5));
+        assert_eq!(edited_length(5, 3, 1, 5), Some(3));
+        assert_eq!(edited_length(4, 2, 3, 4), None);
+        assert_eq!(edited_length(5, 3, 1, 4), None);
+        assert_eq!(edited_length(1, 2, 0, 5), None);
+        assert_eq!(edited_length(1, 0, usize::MAX, usize::MAX), None);
     }
 }
