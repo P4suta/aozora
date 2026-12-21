@@ -63,14 +63,21 @@ impl Parser {
     ///
     /// # Errors
     ///
-    /// Returns [`ParseError::SourceTooLarge`] when the UTF-8 source cannot be
-    /// represented by the parser's `u32` spans.
+    /// Returns [`ParseError::SourceTooLarge`] if the input or sanitized text exceeds the span limit.
     pub fn parse(self, source: impl Into<Arc<str>>) -> Result<Document, ParseError> {
         let source = source.into();
         if !rules::fits(source.len(), self.max_source_bytes) {
             return Err(ParseError::SourceTooLarge { len: source.len() });
         }
-        Ok(Document::from_parts(self, source))
+        let output = self.lex(&source)?;
+        Ok(Document::from_parts(self, source, output))
+    }
+
+    fn lex(self, source: &Arc<str>) -> Result<LexOutput, ParseError> {
+        lex_shared(Arc::clone(source), |len| {
+            rules::fits(len, self.max_source_bytes)
+        })
+        .map_err(|len| ParseError::SourceTooLarge { len })
     }
 }
 
@@ -821,8 +828,7 @@ pub struct Document {
 }
 
 impl Document {
-    fn from_parts(parser: Parser, source: Arc<str>) -> Self {
-        let output = lex_shared(Arc::clone(&source));
+    fn from_parts(parser: Parser, source: Arc<str>, output: LexOutput) -> Self {
         #[cfg(not(target_arch = "wasm32"))]
         let state = Self::from_output(source, None, output, SnapshotCache::default());
         #[cfg(target_arch = "wasm32")]
@@ -869,8 +875,9 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// Returns an [`EditError`] when any range is invalid or the batch is not
-    /// sorted and disjoint. The document remains unchanged.
+    /// Invalid, unsorted, or overlapping ranges return an [`EditError`].
+    /// Each edit must keep the source and sanitized text within the span limit.
+    /// The document remains unchanged on failure.
     pub fn edit(&mut self, edits: impl IntoIterator<Item = TextEdit>) -> Result<(), EditError> {
         let edits: Vec<TextEdit> = edits.into_iter().collect();
         self.validate_edits(&edits)?;
@@ -882,7 +889,7 @@ impl Document {
             state: Arc::clone(&self.state),
         };
         for edit in edits.iter().rev() {
-            next.edit_one(edit);
+            next.edit_one(edit)?;
         }
         #[cfg(debug_assertions)]
         debug_assert_incremental_matches_full_reparse(self.state.source(), &next, &edits);
@@ -890,7 +897,7 @@ impl Document {
         Ok(())
     }
 
-    fn edit_one(&mut self, edit: &TextEdit) {
+    fn edit_one(&mut self, edit: &TextEdit) -> Result<(), EditError> {
         #[cfg(not(target_arch = "wasm32"))]
         let rope = self.apply_edits(slice::from_ref(edit));
         #[cfg(not(target_arch = "wasm32"))]
@@ -899,7 +906,7 @@ impl Document {
             apply_edits_to_source(self.state.source(), slice::from_ref(edit)),
             "rope and source edit application must agree"
         );
-        let ParsedEdit { mut source, output } = self.parse_after_edit(edit);
+        let ParsedEdit { mut source, output } = self.parse_after_edit(edit)?;
         let cache = if self.state.cache.paragraphs.get().is_some() {
             let contiguous = source.get_or_insert_with(|| {
                 #[cfg(not(target_arch = "wasm32"))]
@@ -924,6 +931,7 @@ impl Document {
             cache,
         );
         self.state = state;
+        Ok(())
     }
 
     fn validate_edits(&self, edits: &[TextEdit]) -> Result<(), EditError> {
@@ -978,7 +986,7 @@ impl Document {
         rope
     }
 
-    fn parse_after_edit(&self, edit: &TextEdit) -> ParsedEdit {
+    fn parse_after_edit(&self, edit: &TextEdit) -> Result<ParsedEdit, EditError> {
         let map = self.state.cache.coordinate_map.get_or_init(|| {
             CoordinateMap::new(
                 self.state.source(),
@@ -987,6 +995,7 @@ impl Document {
             )
         });
         if let Some(sanitized) = self.sanitize_after_edit(edit, map)
+            && rules::fits(sanitized.text.len(), self.parser.max_source_bytes)
             && diagnostics_allow_incremental(&self.state.output.diagnostics)
             && let Some(incremental) = reparse(
                 &self.state.output,
@@ -995,16 +1004,19 @@ impl Document {
                 sanitized.source_unchanged,
             )
         {
-            return ParsedEdit {
+            return Ok(ParsedEdit {
                 source: sanitized.source,
                 output: incremental.output,
-            };
+            });
         }
         let source = self.edited_source(edit);
-        ParsedEdit {
-            output: lex_shared(Arc::clone(&source)),
+        Ok(ParsedEdit {
+            output: self
+                .parser
+                .lex(&source)
+                .map_err(|_| EditError::SourceTooLarge)?,
             source: Some(source),
-        }
+        })
     }
 
     fn sanitize_after_edit(
@@ -1945,6 +1957,38 @@ mod tests {
         doc.edit(edits).expect("delete before inserting");
         assert_eq!(doc.source(), "dab");
         assert_eq!(before.source(), "abc");
+    }
+
+    #[test]
+    fn sanitized_lengths_bound_parsing_and_atomic_edits() {
+        let prefix = "a\n---------";
+        let rule = "a\n---------- ";
+        let parser = Parser {
+            max_source_bytes: rule.len(),
+        };
+        let expanded = "a\n\n---------- ";
+        assert_eq!(
+            parser.parse(rule).err(),
+            Some(ParseError::SourceTooLarge {
+                len: expanded.len()
+            })
+        );
+        let source = format!("{prefix}xZ");
+        let mut doc = parser.parse(source.clone()).expect("at the limit");
+        let before = doc.snapshot();
+        let split = prefix.len() + 1;
+        let edits = [
+            TextEdit::new(prefix.len()..split, "-"),
+            TextEdit::new(split..source.len(), " "),
+        ];
+        assert_eq!(doc.edit(edits), Err(EditError::SourceTooLarge));
+        assert!(Arc::ptr_eq(&doc.state, &before.state));
+        assert_eq!(doc.source(), source);
+        let exact = Parser {
+            max_source_bytes: expanded.len(),
+        };
+        let doc = exact.parse(rule).expect("exact expanded limit");
+        assert_eq!(doc.snapshot().normalized_source(), expanded);
     }
 
     #[test]
