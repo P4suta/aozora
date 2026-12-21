@@ -2365,23 +2365,19 @@ fn family_id_by_name(name: &str) -> Option<usize> {
     (0..FAM_TOTAL).find(|&id| family_name(id) == name)
 }
 
+fn append_families(ids: &mut Vec<usize>, offset: usize, counts: &[u64]) {
+    for (index, &count) in counts.iter().enumerate() {
+        if count > 0 {
+            ids.push(offset + index);
+        }
+    }
+}
+
 fn family_ids(stat: &FileStat) -> Vec<usize> {
     let mut ids = Vec::new();
-    for (i, &c) in stat.node_kinds.iter().enumerate() {
-        if c > 0 {
-            ids.push(i);
-        }
-    }
-    for i in 0..ANN_KIND_LABELS.len() {
-        if stat.annotation_kinds[i] > 0 {
-            ids.push(FAM_NODE + i);
-        }
-    }
-    for (i, &c) in stat.gaiji_forms.iter().enumerate() {
-        if c > 0 {
-            ids.push(FAM_NODE + FAM_ANN + i);
-        }
-    }
+    append_families(&mut ids, 0, &stat.node_kinds);
+    append_families(&mut ids, FAM_NODE, &stat.annotation_kinds);
+    append_families(&mut ids, FAM_NODE + FAM_ANN, &stat.gaiji_forms);
     ids
 }
 
@@ -4148,6 +4144,14 @@ mod tests {
         assert_eq!(orthography_of("x（新字新仮名）.txt"), "新字新仮名");
         assert_eq!(orthography_of("x（旧字旧仮名）.txt"), "旧字旧仮名");
         assert_eq!(orthography_of("plain.txt"), "");
+    }
+
+    #[test]
+    fn sparse_family_counts_preserve_offsets_across_groups() {
+        let mut ids = Vec::new();
+        append_families(&mut ids, 0, &[1, 0]);
+        append_families(&mut ids, 2, &[0, 3, 0, 1]);
+        assert_eq!(ids, [0, 3, 5]);
     }
 
     #[test]

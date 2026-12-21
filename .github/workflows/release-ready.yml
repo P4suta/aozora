@@ -16,6 +16,7 @@ permissions:
 
 jobs:
   qualify:
+    name: qualify
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.scope.outputs.run }}
@@ -24,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 2
       - id: detect
         uses: ./.github/actions/detect-release-commit
@@ -49,6 +51,7 @@ jobs:
 
   # Identical release code needs only one expensive verification run (ADR-0052).
   code-proof:
+    name: code-proof
     needs: qualify
     if: needs.qualify.outputs.run == 'true'
     runs-on: ubuntu-latest
@@ -57,6 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - id: decide
         env:
@@ -98,6 +102,7 @@ jobs:
           echo "reuse=$reuse" >> "$GITHUB_OUTPUT"
 
   quality:
+    name: quality
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
     runs-on: ubuntu-latest
@@ -105,27 +110,30 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/load-release-inputs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: ${{ env.AOZORA_SPEC_REPOSITORY }}
           ref: ${{ env.AOZORA_SPEC_SHA }}
           path: .spec
           fetch-depth: 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: ${{ env.AOZORA_CORPUS_REPOSITORY }}
           ref: ${{ env.AOZORA_CORPUS_SHA }}
           path: .corpus
           fetch-depth: 1
       - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev valgrind
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
           install_args: >-
-            rust@1.99.1 just lefthook taplo github:crate-ci/typos cargo:cargo-nextest
+            rust@1.100.1 just lefthook taplo github:crate-ci/typos cargo:cargo-nextest
             cargo:cargo-llvm-cov cargo:cargo-deny cargo:cargo-audit
             cargo:cargo-shear cargo:cargo-semver-checks cargo:kani-verifier github:leanprover/lean4 tree-sitter
             npm:quicktype node go
@@ -179,24 +187,26 @@ jobs:
         run: just bench
 
   arm64:
+    name: arm64
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just
+          install_args: rust@1.100.1 just
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: release-arm64
       - run: just test-aarch64
 
   mutation:
+    name: mutation (${{ matrix.assignment }})
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
     runs-on: ubuntu-latest
@@ -238,11 +248,13 @@ jobs:
           - "aozora-extism:0/1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
-          version: 2026.11.10
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just cargo:cargo-mutants cargo:cargo-nextest
+          install_args: rust@1.100.1 just cargo:cargo-mutants cargo:cargo-nextest
       - name: Mutation sweep
         env:
           ASSIGNMENT: ${{ matrix.assignment }}
@@ -271,17 +283,20 @@ jobs:
           if-no-files-found: error
 
   fuzz:
+    name: fuzz
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
-          version: 2026.11.10
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 rust@nightly-2026-07-15 just cargo:cargo-fuzz
+          install_args: rust@1.100.1 rust@nightly-2026-07-15 just cargo:cargo-fuzz
       - name: Check native fuzz reporting controls
         run: cargo test --locked -p aozora-xtask --bin xtask fuzz::tests::native_engine_contract -- --ignored --exact
       - run: just ci-fuzz
@@ -289,13 +304,16 @@ jobs:
       - name: Reject retained fuzz failures
         run: |
           set -euo pipefail
-          if find crates -path '*/fuzz/*/artifacts/*' -type f \
+          failure=$(find crates -path '*/fuzz/*/artifacts/*' -type f \
               \( -name 'crash-*' -o -name 'oom-*' -o -name 'leak-*' -o -name 'timeout-*' \) \
-              -print -quit | grep -q .; then
+              -print -quit)
+          if [[ -n "$failure" ]]; then
+            printf 'Fuzz failure: %s\n' "$failure" >&2
             exit 1
           fi
 
   sanitizers:
+    name: sanitizers (${{ matrix.mode }})
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
     runs-on: ubuntu-latest
@@ -306,14 +324,19 @@ jobs:
         mode: [asan, tsan]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
-          version: 2026.11.10
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
           cache: true
           install_args: rust@nightly-2026-07-15 just lefthook
-      - run: bash scripts/sanitizers.sh ${{ matrix.mode }}
+      - run: bash scripts/sanitizers.sh "$MODE"
+        env:
+          MODE: ${{ matrix.mode }}
 
   cross-os:
+    name: cross-os (${{ matrix.runner }})
     needs: [qualify, code-proof]
     if: needs.qualify.outputs.run == 'true' && needs.code-proof.outputs.reuse != 'true'
     runs-on: ${{ matrix.runner }}
@@ -324,11 +347,13 @@ jobs:
         runner: [macos-latest, windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
-          version: 2026.11.10
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 just lefthook cargo:cargo-nextest
+          install_args: rust@1.100.1 just lefthook cargo:cargo-nextest
       - run: cargo nextest run --workspace --exclude aozora-bench --exclude aozora-extism --all-targets --all-features --no-fail-fast
       - run: cargo nextest run -p aozora-extism --all-targets --no-fail-fast
 
@@ -356,16 +381,20 @@ jobs:
             archive: zip
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/load-release-inputs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: ${{ env.AOZORA_CORPUS_REPOSITORY }}
           ref: ${{ env.AOZORA_CORPUS_SHA }}
           path: .corpus
           fetch-depth: 1
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      # SAFETY: ADR-0034 checks the explicit toolchain input across native builds.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # zizmor: ignore[superfluous-actions]
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
           targets: ${{ matrix.target }}
           components: llvm-tools-preview
       - if: runner.os == 'Windows'
@@ -384,9 +413,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: release-ready-native-${{ matrix.target }}
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
-          tool: cargo-auditable@0.7.5,cargo-cyclonedx@0.5.9
+          tool: cargo-auditable@0.7.8,cargo-cyclonedx@0.5.10
       - name: Resolve immutable release identity
         run: |
           set -euo pipefail
@@ -448,10 +477,12 @@ jobs:
             cargo run -p aozora-xtask -q -- artifacts size-check
 
       - name: Build native FFI
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
           cargo auditable build --locked --profile dist \
-            --target "${{ matrix.target }}" --package aozora-ffi
+            --target "$TARGET" --package aozora-ffi
       - name: Assemble native distribution
         id: archive
         env:
@@ -533,6 +564,7 @@ jobs:
       - name: Generate native SBOM
         id: sbom
         env:
+          ARCHIVE_NAME: ${{ steps.archive.outputs.name }}
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
@@ -544,14 +576,14 @@ jobs:
             --format json --spec-version 1.5 --all --override-filename sbom
           source="$(find crates/aozora-cli -maxdepth 1 -type f -name 'sbom*' -print -quit)"
           test -n "$source"
-          mv "$source" "$destination/${{ steps.archive.outputs.name }}-cli.cdx.json"
+          mv "$source" "$destination/$ARCHIVE_NAME-cli.cdx.json"
           cargo cyclonedx \
             --manifest-path crates/aozora-ffi/Cargo.toml \
             --target "$TARGET" \
             --format json --spec-version 1.5 --all --override-filename sbom
           source="$(find crates/aozora-ffi -maxdepth 1 -type f -name 'sbom*' -print -quit)"
           test -n "$source"
-          mv "$source" "$destination/${{ steps.archive.outputs.name }}-ffi.cdx.json"
+          mv "$source" "$destination/$ARCHIVE_NAME-ffi.cdx.json"
           test "$(find "$destination" -maxdepth 1 -type f -name '*.cdx.json' | wc -l)" -eq 2
           echo "directory=$destination" >> "$GITHUB_OUTPUT"
       - name: Smoke-test packaged native CLI
@@ -656,18 +688,21 @@ jobs:
             runner: windows-11-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: "1.99.1"
+          persist-credentials: false
+      # SAFETY: ADR-0034 checks the explicit toolchain input across native builds.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # zizmor: ignore[superfluous-actions]
+        with:
+          toolchain: "1.100.1"
           targets: ${{ matrix.cargo_target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: release-ready-vscode-${{ matrix.vsce_target }}
       - if: startsWith(matrix.vsce_target, 'alpine-')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
-          tool: cargo-cyclonedx@0.5.9
+          tool: cargo-cyclonedx@0.5.10
       - name: Build bundled language server
         env:
           TARGET: ${{ matrix.cargo_target }}
@@ -760,6 +795,7 @@ jobs:
           if-no-files-found: error
 
   artifacts:
+    name: artifacts
     needs: qualify
     if: needs.qualify.outputs.run == 'true'
     runs-on: ubuntu-latest
@@ -768,12 +804,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
           install_args: >-
-            rust@1.99.1 just bun node go cargo:wasm-pack npm:binaryen
+            rust@1.100.1 just bun node go cargo:wasm-pack npm:binaryen
             cargo:cargo-cyclonedx
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -941,11 +977,11 @@ jobs:
       - name: Exercise exact CLI artifact on a pseudo-terminal
         run: python3 scripts/tty-smoke.py target/release-ready/aozora
       - name: Install and exercise exact npm artifact
-        run: |
+        run: | # zizmor: ignore[adhoc-packages]
           set -euo pipefail
           install_root="$(mktemp -d)"
-          npm install --ignore-scripts --prefix "$install_root" \
-            target/release-ready/*.tgz
+          # SAFETY: ADR-0045 requires testing the exact local archive without registry access.
+          npm install --offline --ignore-scripts --prefix "$install_root" target/release-ready/*.tgz
           package_root="${install_root}/node_modules/aozora-wasm"
           schema_version="$(jq -er .schemaVersion \
             target/release-ready/manifest.json)"
@@ -980,12 +1016,14 @@ jobs:
           if-no-files-found: error
 
   python:
+    name: python (${{ matrix.os }})
     needs: qualify
     if: needs.qualify.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
-      RUSTUP_TOOLCHAIN: "1.99.1"
+      RUSTUP_TOOLCHAIN: "1.100.1"
+      BUILDER_OS: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
@@ -995,15 +1033,18 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Resolve immutable release identity
         run: |
           set -euo pipefail
           version="$(awk -F' *= *' '/^version = / { gsub(/"/, "", $2); print $2; exit }' Cargo.toml)"
           test -n "$version"
           echo "AOZORA_BUILD_VERSION=$version" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      # SAFETY: ADR-0034 checks the explicit toolchain input across native builds.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # zizmor: ignore[superfluous-actions]
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
@@ -1013,12 +1054,12 @@ jobs:
       - name: Build wheel and sdist
         run: |
           maturin build --release -F extension-module -m crates/aozora-py/Cargo.toml -o target/python-dist
-          if [[ "${{ matrix.os }}" == ubuntu-latest ]]; then
+          if [[ "$BUILDER_OS" == ubuntu-latest ]]; then
             maturin sdist -m crates/aozora-py/Cargo.toml -o target/python-dist
           fi
           twine check target/python-dist/*
           test -n "$(find target/python-dist -name '*.whl' -print -quit)"
-          if [[ "${{ matrix.os }}" == ubuntu-latest ]]; then
+          if [[ "$BUILDER_OS" == ubuntu-latest ]]; then
             test -n "$(find target/python-dist -name '*.tar.gz' -print -quit)"
           fi
           wheel="$(find target/python-dist -name '*.whl' -print -quit)"
@@ -1030,7 +1071,7 @@ jobs:
             'import os, aozora; d = aozora.Document("｜青空《あおぞら》"); assert "<ruby>" in d.to_html(); assert aozora.schema_version() == int(os.environ["EXPECTED_SCHEMA"]); v = aozora.version(); assert v == os.environ["AOZORA_BUILD_VERSION"], v; assert "-dev" not in v, v'
           PYTHONPATH="$install_root" python -m pytest \
             crates/aozora-py/tests/test_fixture_parity.py -q
-          if [[ "${{ matrix.os }}" == ubuntu-latest ]]; then
+          if [[ "$BUILDER_OS" == ubuntu-latest ]]; then
             sdist="$(find target/python-dist -name '*.tar.gz' -print -quit)"
             sdist_root="${RUNNER_TEMP}/python-sdist-smoke"
             python -m pip install --no-index --no-deps --no-build-isolation \
@@ -1047,10 +1088,10 @@ jobs:
           jq -n \
             --arg commit "$GITHUB_SHA" \
             --arg version "$version" \
-            --arg os "${{ matrix.os }}" \
+            --arg os "$BUILDER_OS" \
             --argjson schemaVersion "$schema_version" \
             '{commit:$commit,version:$version,os:$os,schemaVersion:$schemaVersion}' \
-            > "target/python-dist/manifest-${{ matrix.os }}.json"
+            > "target/python-dist/manifest-$BUILDER_OS.json"
           (
             cd target/python-dist
             for package in *.whl *.tar.gz; do
@@ -1096,6 +1137,8 @@ jobs:
             python-os: windows-2025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/load-release-inputs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1116,11 +1159,11 @@ jobs:
         with:
           name: release-python-${{ github.sha }}-${{ matrix.python-os }}
           path: .real-work-inputs/python
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.10
+          version: 2026.12.11
           cache: true
-          install_args: rust@1.99.1 go
+          install_args: rust@1.100.1 go
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
@@ -1132,15 +1175,18 @@ jobs:
           cargo build --locked --release -p aozora-extism \
             --features host-smoke --bin aozora-real-work-extism
       - name: Assemble the immutable seven-engine bundle
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
         run: >-
           cargo run --locked --release -p aozora-xtask -- real-work bundle
-          --platform ${{ matrix.platform }}
+          --platform "$PLATFORM"
           --release-dir .real-work-inputs/release
           --native-dir .real-work-inputs/native
           --python-dir .real-work-inputs/python
           --adapters-dir .real-work-lab/src/workers
-          --extism-worker target/release/aozora-real-work-extism${{ runner.os == 'Windows' && '.exe' || '' }}
-          --out-dir target/real-work/${{ matrix.platform }}
+          --extism-worker "target/release/aozora-real-work-extism$EXE"
+          --out-dir "target/real-work/$PLATFORM"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aozora-candidate-${{ github.sha }}-${{ matrix.platform }}
@@ -1149,12 +1195,15 @@ jobs:
           if-no-files-found: error
 
   real-work-inputs:
+    name: real-work-inputs
     needs: qualify
     if: needs.qualify.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/load-release-inputs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1163,9 +1212,10 @@ jobs:
           path: .real-work-corpus
           fetch-depth: 1
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      # SAFETY: ADR-0034 checks the explicit toolchain input across native builds.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # zizmor: ignore[superfluous-actions]
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
       - name: Pack immutable corpus
         run: >-
           cargo run --locked -p aozora-xtask -- real-work corpus
@@ -1201,7 +1251,7 @@ jobs:
     needs: [qualify, real-work-candidate, real-work-inputs]
     if: needs.qualify.outputs.run == 'true'
     permissions:
-      actions: read
+      actions: read # SAFETY: The real-work gate reads the qualified run artifacts under ADR-0042.
       contents: read
     uses: P4suta/aozora-wasm-static-html-example/.github/workflows/release-gate.yml@bb0b2b364ee048313292bf1299e1601fd8d6ac6a
     with:
@@ -1213,6 +1263,7 @@ jobs:
       baseline_artifact: aozora-pages-stable-${{ github.sha }}
 
   release-ready:
+    name: release-ready
     if: always()
     needs: [qualify, code-proof, quality, arm64, mutation, fuzz, sanitizers, cross-os, native-artifacts, vscode-artifacts, artifacts, python, real-work]
     runs-on: ubuntu-latest
