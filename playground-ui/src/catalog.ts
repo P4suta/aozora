@@ -2,6 +2,16 @@ import type { Locale } from './types';
 
 const ja = {
   about: 'この Playground について',
+  importWork: '青空文庫の ZIP を開く',
+  archiveUrl: '青空文庫の ZIP URL',
+  archiveDownload: 'ZIP をダウンロード（新しいタブで開く）',
+  archiveHelp: 'ZIP と展開後の Shift_JIS テキストの上限は各 2 MiB です。',
+  archiveNotice:
+    'ブラウザーの通信制限により、同梱の『罪と罰』以外は青空文庫の ZIP URL からダウンロードし、端末のファイルを選択してください。',
+  archiveOpen: '新しい文書で開く',
+  archiveFile: '端末の ZIP を選ぶ',
+  archiveChapter: '作例を開く（『罪と罰』第一篇 第一章）',
+  archiveError: 'テキストファイルを 1 件含む ZIP を選んでください。',
   aboutEngine: 'エンジン',
   aboutRepository: 'リポジトリ',
   analyzeFailed: 'プレビューの生成に失敗しました。',
@@ -10,6 +20,7 @@ const ja = {
   commandPalette: 'コマンドパレット',
   commandSearch: 'コマンドを検索',
   commands: '記法コマンド',
+  shortcut: 'ショートカット',
   diagnosticError: 'エラー',
   diagnosticInfo: '情報',
   diagnosticWarning: '警告',
@@ -23,6 +34,8 @@ const ja = {
   editorInitializationHint:
     'エディタの読み込みに失敗しました。ネットワーク接続を確認して、再試行してください。',
   guide: 'ガイド',
+  hideTools: 'ツールを隠す',
+  showTools: 'ツールを表示',
   initializationFailed: 'WebAssembly の初期化に失敗しました。',
   initializationHint:
     'ブラウザの WebAssembly または Content Security Policy の設定を確認して、再試行してください。',
@@ -40,6 +53,10 @@ const ja = {
   outlineEmpty: '見出しがありません。',
   outlineEntryLabel: '{text}、見出しレベル {level}',
   preview: 'プレビュー',
+  readAloud: '読み上げ',
+  stopReading: '読み上げを停止',
+  speechHelp:
+    '端末の日本語音声が利用できる場合は、プレビューを読み上げられます。',
   retry: '再試行',
   sample: 'サンプル',
   sampleLoaded: 'サンプルを読み込みました。',
@@ -50,6 +67,10 @@ const ja = {
   shareTooLong: '原稿が長すぎるため、共有リンクを作成できませんでした。',
   storageFailed: '下書きを保存できませんでした。',
   theme: 'テーマ',
+  previewStyle: 'プレビューの書式',
+  verticalBook: '縦書きの本',
+  horizontalBook: '横書きの本',
+  webPreview: 'ウェブ記事',
   themeAuto: 'OS 設定',
   themeDark: 'ダーク',
   themeLight: 'ライト',
@@ -62,6 +83,17 @@ export type MessageKey = keyof typeof ja;
 
 const en: Record<MessageKey, string> = {
   about: 'About this playground',
+  importWork: 'Open Aozora ZIP',
+  archiveUrl: 'Aozora Bunko ZIP URL',
+  archiveDownload: 'Download ZIP (opens a new tab)',
+  archiveHelp:
+    'The ZIP and its single Shift_JIS text file must each be at most 2 MiB.',
+  archiveNotice:
+    'Because browser access is limited to the bundled copy of Crime and Punishment, download other works using their Aozora Bunko ZIP URL and select the saved file.',
+  archiveOpen: 'Open in a new document',
+  archiveFile: 'Choose a ZIP file',
+  archiveChapter: 'Open sample (Crime and Punishment, Part I, Chapter 1)',
+  archiveError: 'Choose a ZIP containing one valid text file.',
   aboutEngine: 'Engine',
   aboutRepository: 'Repository',
   analyzeFailed: 'The preview could not be generated.',
@@ -70,6 +102,7 @@ const en: Record<MessageKey, string> = {
   commandPalette: 'Command palette',
   commandSearch: 'Search commands',
   commands: 'Notation commands',
+  shortcut: 'Shortcut',
   diagnosticError: 'Error',
   diagnosticInfo: 'Information',
   diagnosticWarning: 'Warning',
@@ -83,6 +116,8 @@ const en: Record<MessageKey, string> = {
   editorInitializationHint:
     'The editor could not be loaded. Check your network connection, then retry.',
   guide: 'Guide',
+  hideTools: 'Hide tools',
+  showTools: 'Show tools',
   initializationFailed: 'WebAssembly failed to initialize.',
   initializationHint:
     'Check your browser WebAssembly and Content Security Policy settings, then retry.',
@@ -100,6 +135,10 @@ const en: Record<MessageKey, string> = {
   outlineEmpty: 'No headings.',
   outlineEntryLabel: '{text}, heading level {level}',
   preview: 'Preview',
+  readAloud: 'Read aloud',
+  stopReading: 'Stop reading',
+  speechHelp:
+    'Read aloud is available in the preview with an on-device Japanese voice.',
   retry: 'Retry',
   sample: 'Sample',
   sampleLoaded: 'Sample loaded.',
@@ -110,6 +149,10 @@ const en: Record<MessageKey, string> = {
   shareTooLong: 'This draft is too long to create a reliable share link.',
   storageFailed: 'The draft could not be saved.',
   theme: 'Theme',
+  previewStyle: 'Preview style',
+  verticalBook: 'Vertical book',
+  horizontalBook: 'Horizontal book',
+  webPreview: 'Modern web',
   themeAuto: 'Use system setting',
   themeDark: 'Dark',
   themeLight: 'Light',

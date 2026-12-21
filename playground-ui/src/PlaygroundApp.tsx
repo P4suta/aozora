@@ -19,9 +19,12 @@ import {
   DisclosurePanel,
   DisclosureTitle,
 } from '@react-spectrum/s2/Disclosure';
+import { FileTrigger } from '@react-spectrum/s2/FileTrigger';
 import { InlineAlert } from '@react-spectrum/s2/InlineAlert';
 import AlertDiamond from '@react-spectrum/s2/icons/AlertDiamond';
 import AlertTriangle from '@react-spectrum/s2/icons/AlertTriangle';
+import ChevronDown from '@react-spectrum/s2/icons/ChevronDown';
+import ChevronUp from '@react-spectrum/s2/icons/ChevronUp';
 import Code from '@react-spectrum/s2/icons/Code';
 import HelpCircle from '@react-spectrum/s2/icons/HelpCircle';
 import InfoCircle from '@react-spectrum/s2/icons/InfoCircle';
@@ -42,6 +45,7 @@ import {
 import { Switch } from '@react-spectrum/s2/Switch';
 import { style } from '@react-spectrum/s2/style' with { type: 'macro' };
 import { Tab, TabList, TabPanel, Tabs } from '@react-spectrum/s2/Tabs';
+import { TextField } from '@react-spectrum/s2/TextField';
 import { ToastContainer, ToastQueue } from '@react-spectrum/s2/Toast';
 import { ToggleButton } from '@react-spectrum/s2/ToggleButton';
 import {
@@ -55,6 +59,7 @@ import {
 } from 'react';
 
 import { formatMessage, message } from './catalog';
+import { ReadAloud } from './ReadAloud';
 import { copyShareUrl, readSharedSource, ShareUrlTooLongError } from './share';
 import {
   backupDocuments,
@@ -316,7 +321,7 @@ const settingsRowStyle = style({
   minWidth: 0,
 });
 
-const settingsTextStyle = style({
+const labelStackStyle = style({
   display: 'flex',
   flexDirection: 'column',
   minWidth: 0,
@@ -382,6 +387,7 @@ const EMPTY_ANALYSIS: PlaygroundAnalysis = {
 type InitializationState = 'loading' | 'ready' | 'failed';
 type DialogName =
   | 'about'
+  | 'archive'
   | 'commands'
   | 'diagnostics'
   | 'guide'
@@ -642,7 +648,11 @@ function PreviewMount({
     <div
       className="playground-preview-host"
       data-writing-direction={direction}
+      lang="ja"
       ref={mountRef}
+      role="document"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrolling document needs keyboard focus under https://www.w3.org/WAI/standards-guidelines/act/rules/0ssw9k/.
+      tabIndex={0}
     />
   );
 }
@@ -814,6 +824,75 @@ function GuideContent({
   );
 }
 
+const officialArchive =
+  /^https:\/\/www\.aozora\.gr\.jp\/cards\/[0-9]+\/files\/[A-Za-z0-9_-]+\.zip$/u;
+
+function ArchiveContent({
+  archive,
+  locale,
+  onImport,
+}: {
+  readonly archive: NonNullable<PlaygroundAdapter['archive']>;
+  readonly locale: Locale;
+  readonly onImport: (text: string) => void;
+}) {
+  const [url, setUrl] = useState(archive.url);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const open = async (input: string | File, chapter = false) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const text = await archive.read(input, chapter);
+      if (host.current) onImport(text);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={dialogStackStyle} ref={host}>
+      <div>{message(locale, 'archiveNotice')}</div>
+      <TextField
+        label={message(locale, 'archiveUrl')}
+        onChange={setUrl}
+        value={url}
+      />
+      {officialArchive.test(url) && (
+        <Link href={url} rel="noopener noreferrer" target="_blank">
+          {message(locale, 'archiveDownload')}
+        </Link>
+      )}
+      <Button
+        isDisabled={busy || url !== archive.url}
+        onPress={() => void open(url)}
+        variant="primary"
+      >
+        {message(locale, 'archiveOpen')}
+      </Button>
+      <Button
+        isDisabled={busy}
+        onPress={() => void open(archive.url, true)}
+        variant="secondary"
+      >
+        {message(locale, 'archiveChapter')}
+      </Button>
+      <div>{message(locale, 'archiveHelp')}</div>
+      <FileTrigger
+        acceptedFileTypes={['.zip', 'application/zip']}
+        onSelect={(files) => files?.[0] && void open(files[0])}
+      >
+        <Button isDisabled={busy} variant="secondary">
+          {message(locale, 'archiveFile')}
+        </Button>
+      </FileTrigger>
+      {failed && <div role="alert">{message(locale, 'archiveError')}</div>}
+    </div>
+  );
+}
+
 function SettingsContent({
   locale,
   preferences,
@@ -846,6 +925,30 @@ function SettingsContent({
         <PickerItem id="dark">{message(locale, 'themeDark')}</PickerItem>
       </Picker>
       <Picker
+        label={message(locale, 'previewStyle')}
+        onSelectionChange={(key) => {
+          setPreference('webPreview', key === 'web');
+          setPreference(
+            'writingDirection',
+            key === 'vertical' ? 'vertical' : 'horizontal',
+          );
+        }}
+        selectedKey={
+          preferences.writingDirection === 'vertical'
+            ? 'vertical'
+            : preferences.webPreview
+              ? 'web'
+              : 'horizontal'
+        }
+      >
+        <PickerItem id="horizontal">
+          {message(locale, 'horizontalBook')}
+        </PickerItem>
+        <PickerItem id="vertical">{message(locale, 'verticalBook')}</PickerItem>
+        <PickerItem id="web">{message(locale, 'webPreview')}</PickerItem>
+      </Picker>
+      <span className={descriptionStyle}>{message(locale, 'speechHelp')}</span>
+      <Picker
         label={message(locale, 'language')}
         onSelectionChange={(key) =>
           setPreference('locale', String(key) as Locale)
@@ -857,7 +960,7 @@ function SettingsContent({
       </Picker>
       {settings.map((setting) => (
         <div className={settingsRowStyle} key={setting.id}>
-          <div className={settingsTextStyle}>
+          <div className={labelStackStyle}>
             <span>{localized(setting.label, locale)}</span>
             <span className={descriptionStyle}>
               {localized(setting.description, locale)}
@@ -901,17 +1004,30 @@ function CommandContent({
         <div className={emptyStyle}>{message(locale, 'commandEmpty')}</div>
       ) : (
         commands.map((command) => (
-          <ActionButton key={command.id} onPress={() => onRun(command.id)}>
-            <Code />
-            <ActionButtonText>
+          <div className={labelStackStyle} key={command.id}>
+            <Button
+              aria-describedby={
+                command.shortcut ? `shortcut-${command.id}` : undefined
+              }
+              onPress={() => onRun(command.id)}
+              styles={style({ width: 'full' })}
+              variant="secondary"
+            >
               {localized(command.label, locale)}
-            </ActionButtonText>
+            </Button>
             {command.shortcut && (
-              <ActionButtonText slot="description">
-                {command.shortcut}
-              </ActionButtonText>
+              <span
+                className={style({
+                  color: 'gray-700',
+                  font: 'body-sm',
+                  textAlign: 'center',
+                })}
+                id={`shortcut-${command.id}`}
+              >
+                {message(locale, 'shortcut')} <kbd>{command.shortcut}</kbd>
+              </span>
             )}
-          </ActionButton>
+          </div>
         ))
       )}
     </div>
@@ -923,6 +1039,7 @@ function ActiveDialog({
   dialog,
   locale,
   onDismiss,
+  onImport,
   onJump,
   onRunCommand,
   preferences,
@@ -936,6 +1053,7 @@ function ActiveDialog({
   readonly dialog: DialogName;
   readonly locale: Locale;
   readonly onDismiss: () => void;
+  readonly onImport: (source: string) => void;
   readonly onJump: (range: TextRange) => void;
   readonly onRunCommand: (id: string) => void;
   readonly preferences: UserPreferences;
@@ -949,6 +1067,16 @@ function ActiveDialog({
   let title = '';
   let content = null;
   switch (dialog) {
+    case 'archive':
+      title = message(locale, 'importWork');
+      content = adapter.archive && (
+        <ArchiveContent
+          archive={adapter.archive}
+          locale={locale}
+          onImport={onImport}
+        />
+      );
+      break;
     case 'guide':
       title = localized(adapter.guide.title, locale);
       content = <GuideContent guide={adapter.guide} locale={locale} />;
@@ -1076,10 +1204,12 @@ function PreviewPane({
   readonly onJump: (range: TextRange) => void;
   readonly showDiagnostics: boolean;
 }) {
+  const host = useRef<HTMLDivElement>(null);
   return (
     <section className={paneStyle} aria-label={message(locale, 'preview')}>
       <div className={paneHeaderStyle}>
         <span className={paneTitleStyle}>{message(locale, 'preview')}</span>
+        <ReadAloud host={host} html={analysis.html} locale={locale} />
         <DirectionControl
           direction={direction}
           locale={locale}
@@ -1091,7 +1221,7 @@ function PreviewPane({
           <Heading>{message(locale, 'analyzeFailed')}</Heading>
         </InlineAlert>
       )}
-      <div className={previewHostStyle}>
+      <div className={previewHostStyle} ref={host}>
         <PreviewMount
           adapter={adapter}
           direction={direction}
@@ -1184,6 +1314,9 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   const [pendingJump, setPendingJump] = useState<TextRange | null>(null);
   const [pendingCommand, setPendingCommand] = useState<string | null>(null);
   const isMobile = useMedia('(max-width: 767px)');
+  const coarse = useMedia('(pointer: coarse)');
+  const touch = isMobile && coarse;
+  const [toolsOpen, setToolsOpen] = useState(true);
   const isCompact = useMedia('(max-width: 1100px)');
   const colorScheme = useEffectiveColorScheme(preferences.colorScheme);
   const revisionRef = useRef(0);
@@ -1543,6 +1676,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
 
   const loadSample = useCallback(
     (id: string) => {
+      if (id === 'archive') return openDialog('archive');
       const sample = adapter.samples.find((candidate) => candidate.id === id);
       if (!sample && id !== 'new-document') return;
       setSelectedSample(sample?.id ?? null);
@@ -1551,7 +1685,7 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
       setMobilePane('editor');
       if (sample) ToastQueue.positive(message(locale, 'sampleLoaded'));
     },
-    [adapter.samples, locale],
+    [adapter.samples, locale, openDialog],
   );
 
   const share = useCallback(() => {
@@ -1616,12 +1750,15 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
       aria-label={message(locale, 'more')}
       id="playground-overflow-trigger"
       onAction={menuAction}
-      size="M"
+      size={touch ? 'L' : 'M'}
     >
       <MenuItem id="sample:new-document">
         <TextIcon />
         <MenuText>{message(locale, 'newDocument')}</MenuText>
       </MenuItem>
+      {adapter.archive && (
+        <MenuItem id="sample:archive">{message(locale, 'importWork')}</MenuItem>
+      )}
       {adapter.samples.map((sample) => (
         <MenuItem id={`sample:${sample.id}`} key={sample.id}>
           <TextIcon />
@@ -1769,16 +1906,19 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
   } else if (isMobile) {
     workspace = (
       <div className={paneStyle}>
-        <div className={mobileToolsStyle}>
+        <div
+          className={touch && !toolsOpen ? hiddenPaneStyle : mobileToolsStyle}
+          id="playground-mobile-tools"
+        >
           <ActionButton
             id="playground-mobile-outline-trigger"
             isDisabled={displayInitialization !== 'ready'}
             onPress={() =>
               openDialog('outline', 'playground-mobile-outline-trigger')
             }
-            size="S"
+            size={touch ? 'L' : 'S'}
           >
-            <ViewList />
+            {!touch && <ViewList />}
             <ActionButtonText>{message(locale, 'outline')}</ActionButtonText>
           </ActionButton>
           <ActionButton
@@ -1787,9 +1927,9 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
             onPress={() =>
               openDialog('diagnostics', 'playground-mobile-diagnostics-trigger')
             }
-            size="S"
+            size={touch ? 'L' : 'S'}
           >
-            <InfoCircle />
+            {!touch && <InfoCircle />}
             <ActionButtonText>
               {`${message(locale, 'diagnostics')} (${analysis.diagnostics.length})`}
             </ActionButtonText>
@@ -1893,6 +2033,20 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           )}
         </div>
         <div className={headerActionsStyle}>
+          {touch && (
+            <ActionButton
+              aria-controls="playground-mobile-tools"
+              aria-expanded={toolsOpen}
+              aria-label={message(
+                locale,
+                toolsOpen ? 'hideTools' : 'showTools',
+              )}
+              onPress={() => setToolsOpen(!toolsOpen)}
+              size="L"
+            >
+              {toolsOpen ? <ChevronUp /> : <ChevronDown />}
+            </ActionButton>
+          )}
           {isCompact ? (
             headerMenu
           ) : (
@@ -1907,6 +2061,11 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
                 <PickerItem id="new-document">
                   {message(locale, 'newDocument')}
                 </PickerItem>
+                {adapter.archive && (
+                  <PickerItem id="archive">
+                    {message(locale, 'importWork')}
+                  </PickerItem>
+                )}
                 {adapter.samples.map((sample) => (
                   <PickerItem id={sample.id} key={sample.id}>
                     {localized(sample.title, locale)}
@@ -1973,7 +2132,10 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
           )}
         </div>
       </header>
-      <main className={workspaceStyle}>
+      <main
+        className={workspaceStyle}
+        data-preview-style={preferences.webPreview ? 'web' : 'book'}
+      >
         {tabs.length === 1 ? (
           workspace
         ) : (
@@ -2008,6 +2170,13 @@ export function PlaygroundApp({ adapter }: PlaygroundAppProps) {
         dialog={dialog}
         locale={locale}
         onDismiss={dismissDialog}
+        onImport={(text) => {
+          dismissDialog();
+          setSelectedSample(null);
+          setDocuments((current) => openDocument(current, text));
+          setEditorMountRevision((revision) => revision + 1);
+          setMobilePane('editor');
+        }}
         onJump={jumpToRange}
         onRunCommand={runCommand}
         preferences={preferences}

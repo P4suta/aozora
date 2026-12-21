@@ -16,6 +16,7 @@ export interface UserPreferences {
   locale: Locale;
   layout: LayoutMode;
   writingDirection: WritingDirection;
+  webPreview: boolean;
   outlineOpen: boolean;
 }
 
@@ -92,6 +93,7 @@ export function defaultPreferences(): UserPreferences {
     locale: navigatorLocale(),
     layout: 'split',
     writingDirection: 'horizontal',
+    webPreview: false,
     outlineOpen: false,
   };
 }
@@ -137,6 +139,7 @@ export function loadPreferences(): UserPreferences {
       queryLocale() ??
       (isLocale(combined.locale) ? combined.locale : defaults.locale),
     layout: isLayout(combined.layout) ? combined.layout : defaults.layout,
+    webPreview: combined.webPreview === true,
     writingDirection: isDirection(combined.writingDirection)
       ? combined.writingDirection
       : defaults.writingDirection,
