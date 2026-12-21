@@ -1,4 +1,15 @@
-import { writers } from './catalog';
+import { pandocCommands, writers } from './catalog';
+
+export let session: ReturnType<typeof connect> | undefined;
+
+export function selectSession(next?: ReturnType<typeof connect>) {
+  session?.close();
+  session = next;
+}
+
+export function availableWriters() {
+  return pandocCommands(Boolean(session && !session.closed()));
+}
 
 export interface WriterRequest {
   module: WebAssembly.Module;

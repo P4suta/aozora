@@ -1,10 +1,9 @@
 import { ToastQueue } from '@react-spectrum/s2/Toast';
 import { exportPage } from '../printable';
-import { pandocCommands, writers } from './catalog';
-import { connect } from './session';
+import { writers } from './catalog';
+import { connect, selectSession, session } from './session';
 import { verifyPandoc } from './verified';
 
-let session: ReturnType<typeof connect> | undefined;
 let checking = false;
 
 export function writerInput(doc: Document, html: string) {
@@ -13,9 +12,6 @@ export function writerInput(doc: Document, html: string) {
   return page.innerHTML;
 }
 
-export function availableWriters() {
-  return pandocCommands(Boolean(session && !session.closed()));
-}
 export function runPandoc(doc: Document, name: string, html?: string) {
   const ja = doc.documentElement.lang === 'ja';
   if (name === 'choose') {
@@ -33,8 +29,7 @@ export function runPandoc(doc: Document, name: string, html?: string) {
           new URL('./writer.worker.ts', import.meta.url),
           { type: 'module' },
         );
-        session?.close();
-        session = connect(worker, module);
+        selectSession(connect(worker, module));
         ToastQueue.positive(
           ja
             ? 'コマンドで Pandoc の保存形式を選べます。'
@@ -54,8 +49,7 @@ export function runPandoc(doc: Document, name: string, html?: string) {
     return true;
   }
   if (name === 'unload') {
-    session?.close();
-    session = undefined;
+    selectSession();
     return true;
   }
   const extension = writers.get(name);

@@ -2,6 +2,25 @@ import { expect, it } from 'vitest';
 import { aozoraPlaygroundAdapter } from '../adapter';
 import { runPandoc } from './commands';
 
+it('hides Pandoc writers when the editor worker stops', async () => {
+  const sessions = await import('./session');
+  const worker = Object.assign(new EventTarget(), {
+    postMessage() {},
+    terminate() {},
+  });
+  const client = sessions.connect(worker, {} as WebAssembly.Module);
+  const ids = () => aozoraPlaygroundAdapter.commands.map(({ id }) => id);
+  try {
+    sessions.selectSession?.(client);
+    expect(ids()).toContain('aozora.pandoc.docx');
+    worker.dispatchEvent(new Event('error'));
+    expect(ids()).not.toContain('aozora.pandoc.docx');
+    expect(ids()).toContain('aozora.pandoc.choose');
+  } finally {
+    sessions.selectSession?.();
+  }
+});
+
 it('offers a local Pandoc file picker before any writers', () => {
   const commands = aozoraPlaygroundAdapter.commands.filter(({ id }) =>
     id.startsWith('aozora.pandoc.'),
