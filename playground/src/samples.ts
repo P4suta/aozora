@@ -119,3 +119,41 @@ export const SAMPLES: Sample[] = [
 ];
 
 export const DEFAULT_SAMPLE_ID = 'angle-quote';
+
+export const WORK_BYTE_LIMIT = 2 * 1024 * 1024;
+const ZIP_CHUNK = 2048;
+
+export async function decodeWork(bytes: Uint8Array): Promise<string> {
+  if (bytes.length > WORK_BYTE_LIMIT) throw new Error('Archive too large');
+  const { Unzip, UnzipInflate } = await import('fflate');
+  const decoder = new TextDecoder('shift_jis', { fatal: true });
+  const pieces: string[] = [];
+  let size = 0;
+  let entries = 0;
+  let found = false;
+  let complete = false;
+  const archive = new Unzip((file) => {
+    if (++entries > 64) throw new Error('Too many entries');
+    if (!/\.txt$/iu.test(file.name)) return;
+    if (found) throw new Error('Multiple text files');
+    found = true;
+    if ((file.originalSize ?? 0) > WORK_BYTE_LIMIT) {
+      throw new Error('Text too large');
+    }
+    file.ondata = (error, chunk, final) => {
+      if (error) throw error;
+      size += chunk.length;
+      if (size > WORK_BYTE_LIMIT) throw new Error('Text too large');
+      pieces.push(decoder.decode(chunk, { stream: !final }));
+      complete = final;
+    };
+    file.start();
+  });
+  archive.register(UnzipInflate);
+  for (let offset = 0; offset < bytes.length; offset += ZIP_CHUNK) {
+    const end = offset + ZIP_CHUNK;
+    archive.push(bytes.subarray(offset, end), end >= bytes.length);
+  }
+  if (!complete || !size) throw new Error('Missing or incomplete text');
+  return pieces.join('');
+}
