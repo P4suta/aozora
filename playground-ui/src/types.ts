@@ -77,6 +77,11 @@ export interface PlaygroundProduct {
 }
 
 export interface EditorController {
+  collaborate?(
+    port: MessagePort,
+    role: 'host' | 'guest',
+    signal: AbortSignal,
+  ): Promise<void>;
   syncScroll?(preview: HTMLElement, direction: WritingDirection): () => void;
   setValue(value: string, documentSlot?: number): void;
   focus(): void;

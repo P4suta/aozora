@@ -6,6 +6,7 @@ const ja = {
   aboutRepository: 'リポジトリ',
   analyzeFailed: 'プレビューの生成に失敗しました。',
   close: '閉じる',
+  coedit: '別ウィンドウで共同編集',
   commandEmpty: '一致するコマンドがありません。',
   commandPalette: 'コマンドパレット',
   commandSearch: 'コマンドを検索',
@@ -23,6 +24,12 @@ const ja = {
   editorInitializationHint:
     'エディタの読み込みに失敗しました。ネットワーク接続を確認して、再試行してください。',
   guide: 'ガイド',
+  guestEditing: '共同編集を開始したウィンドウだけが編集内容を保存します。',
+  guestEnded: '共同編集は終了しました。',
+  guestWaiting: '共同編集を開始しています…',
+  collaboration: '共同編集',
+  collaborationFailed: '共同編集を開始できませんでした。',
+  endCollaboration: '共同編集を終了',
   initializationFailed: 'WebAssembly の初期化に失敗しました。',
   initializationHint:
     'ブラウザの WebAssembly または Content Security Policy の設定を確認して、再試行してください。',
@@ -66,6 +73,7 @@ const en: Record<MessageKey, string> = {
   aboutRepository: 'Repository',
   analyzeFailed: 'The preview could not be generated.',
   close: 'Close',
+  coedit: 'Co-edit in a new window',
   commandEmpty: 'No matching commands.',
   commandPalette: 'Command palette',
   commandSearch: 'Search commands',
@@ -83,6 +91,12 @@ const en: Record<MessageKey, string> = {
   editorInitializationHint:
     'The editor could not be loaded. Check your network connection, then retry.',
   guide: 'Guide',
+  guestEditing: 'Only the host window saves edits.',
+  guestEnded: 'Collaboration ended.',
+  guestWaiting: 'Starting collaboration…',
+  collaboration: 'Collaboration',
+  collaborationFailed: 'Could not start collaboration.',
+  endCollaboration: 'End collaboration',
   initializationFailed: 'WebAssembly failed to initialize.',
   initializationHint:
     'Check your browser WebAssembly and Content Security Policy settings, then retry.',

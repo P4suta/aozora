@@ -12,6 +12,20 @@ function placeholders(value: string): string[] {
     .sort();
 }
 
+it('announces that collaboration opens another window', () => {
+  expect(message('en', 'coedit')).toBe('Co-edit in a new window');
+  expect(message('ja', 'coedit')).toBe('別ウィンドウで共同編集');
+});
+
+it('explains where the guest document is saved', () => {
+  expect(message('en', 'guestEditing')).toBe(
+    'Only the host window saves edits.',
+  );
+  expect(message('ja', 'guestEditing')).toBe(
+    '共同編集を開始したウィンドウだけが編集内容を保存します。',
+  );
+});
+
 it('labels each document tab in both languages', () => {
   expect(message('en', 'newDocument')).toBe('New document');
   expect(message('ja', 'newDocument')).toBe('新規文書');
