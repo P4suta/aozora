@@ -61,8 +61,109 @@ theorem safe_omission (s : Script) (prev : Script) (xs : List (Option Script))
 
 example : trailing .kanji [some .kanji, some .kanji] ≠ [some .kanji] := by decide
 
+namespace PairStream
+
+inductive Kind where
+  | bracket | ruby | angleQuote | tortoise | quote
+  deriving DecidableEq
+
+abbrev Frame := Kind × Nat
+
+def ordinary (f : Frame) := decide (f.1 ≠ Kind.bracket)
+
+def newline (stack : List Frame) := stack.takeWhile ordinary
+
+def close (k : Kind) (stack : List Frame) : Option (Nat × List Frame) :=
+  let top := if k = .bracket then stack.reverse.dropWhile ordinary else stack.reverse
+  match top with
+  | (openKind, pos) :: rest => if k = openKind then some (pos, rest.reverse) else none
+  | [] => none
+
+theorem close_top (k : Kind) (pos : Nat) (xs : List Frame) :
+    close k (xs ++ [(k, pos)]) = some (pos, xs) := by
+  by_cases h : k = .bracket <;> simp [close, h, ordinary]
+
+theorem mismatch (k other : Kind) (pos : Nat) (xs : List Frame)
+    (regular : k ≠ .bracket) (different : k ≠ other) :
+    close k (xs ++ [(other, pos)]) = none := by simp [close, regular, different]
+
+theorem close_nearest (xs nested : List Frame) (pos : Nat)
+    (noBracket : ∀ f ∈ nested, ordinary f = true) :
+    close .bracket (xs ++ [(.bracket, pos)] ++ nested) = some (pos, xs) := by
+  have rev (f) (h : f ∈ nested.reverse) := noBracket f (List.mem_reverse.mp h)
+  simp only [close, List.reverse_append, List.dropWhile_append_of_pos rev]
+  simp [ordinary]
+
+theorem unwind_outermost (xs nested : List Frame) (pos : Nat)
+    (outer : ∀ f ∈ xs, ordinary f = true) :
+    newline (xs ++ [(.bracket, pos)] ++ nested) = xs := by
+  simp only [newline, List.append_assoc, List.takeWhile_append_of_pos outer]
+  simp [ordinary]
+
+end PairStream
+
+theorem forward_window (prior rest : List UInt8) (start size : Nat)
+    (inside : start + size ≤ prior.length) :
+    ((prior ++ rest).drop start).take size = (prior.drop start).take size := by
+  rw [List.drop_append_of_le_length (by omega)]
+  exact List.take_append_of_le_length (by simp; omega)
+
+example : (([1] ++ [2] : List UInt8).take 2) ≠ [1].take 2 := by decide
+
+namespace Source
+
+theorem utf8_boundary (before body after : List Char) :
+    (String.ofList (before ++ body)).utf8ByteSize =
+      (String.ofList before).utf8ByteSize + (String.ofList body).utf8ByteSize ∧
+    (String.ofList (before ++ body)).utf8ByteSize ≤
+      (String.ofList (before ++ body ++ after)).utf8ByteSize := by
+  simp [String.ofList_append, String.utf8ByteSize_append]
+
+theorem utf8_progress (before : List Char) (ch : Char) :
+    (String.ofList before).utf8ByteSize < (String.ofList (before ++ [ch])).utf8ByteSize := by
+  rw [String.ofList_append, String.utf8ByteSize_append]
+  apply Nat.lt_add_of_pos_right
+  rw [String.ofList_cons, String.utf8ByteSize_append, String.utf8ByteSize_singleton]
+  exact Nat.add_pos_left (Char.utf8Size_pos ch) _
+
+def recover : List Nat → List UInt8 → List (List UInt8)
+  | [], bytes => [bytes]
+  | n :: ns, bytes => bytes.take n :: recover ns (bytes.drop n)
+
+theorem recovery_lossless (lengths : List Nat) (source : List UInt8) :
+    (recover lengths source).flatten = source := by
+  induction lengths generalizing source with
+  | nil => simp [recover]
+  | cons n ns ih => simp [recover, ih]
+
+inductive Piece where
+  | initialBom | crlf | cr | literal (source : String)
+  | accent (source resolved : String) | malformed (source : String)
+
+def meaning : Piece → String
+  | .initialBom => ""
+  | .crlf | .cr => "\n"
+  | .literal s | .malformed s | .accent _ s => s
+
+def normalize : Piece → Piece
+  | .initialBom => .literal ""
+  | .crlf | .cr => .literal "\n"
+  | .accent _ s => .literal s
+  | other => other
+
+theorem normalization_preserves (xs : List Piece) :
+    (xs.map normalize).map meaning = xs.map meaning := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => cases x <;> simp [normalize, meaning, ih]
+
+end Source
+
 run_cmd do
-  for name in [``covers, ``trailing_maximal, ``safe_omission] do
+  for name in [``covers, ``trailing_maximal, ``safe_omission, ``PairStream.close_top,
+      ``PairStream.mismatch, ``PairStream.close_nearest, ``PairStream.unwind_outermost,
+      ``forward_window, ``Source.utf8_boundary, ``Source.utf8_progress,
+      ``Source.recovery_lossless, ``Source.normalization_preserves] do
     unless (← Lean.getConstInfo name).isTheorem do throwError "missing proof: {name}"
   for (name, info) in (← Lean.getEnv).constants.map₂.toList do
     if info.isAxiom then throwError "unproved axiom: {name}"
