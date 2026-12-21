@@ -67,6 +67,7 @@ pub(crate) fn content_ruby_base_class(
 
 pub(crate) fn gaiji_ruby_base_class(gaiji: Gaiji, store: &NodeStore) -> Option<RubyBaseClass> {
     match gaiji.resolve(store)? {
+        Resolved::Char('〻') => Some(RubyBaseClass::Kanji),
         Resolved::Char(ch) => ruby_base_class(ch),
         Resolved::Multi(text) => {
             let mut class = None;
