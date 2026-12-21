@@ -177,6 +177,84 @@ export interface Documents {
   readonly texts: readonly string[];
 }
 
+interface Snapshot extends Documents {
+  readonly savedAt: number;
+}
+
+function snapshot(value: unknown): Snapshot | null {
+  if (!value || typeof value !== 'object') return null;
+  const { active, texts, savedAt } = value as Snapshot;
+  return Array.isArray(texts) &&
+    texts.every((text) => typeof text === 'string') &&
+    Number.isInteger(active) &&
+    active >= 0 &&
+    active < texts.length &&
+    Number.isFinite(savedAt)
+    ? { active, texts, savedAt }
+    : null;
+}
+
+const DOCUMENTS_PREFIX = 'aozora-playground:documents:';
+
+function transact(product: string, data?: Snapshot): Promise<Snapshot | null> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('aozora-playground', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('documents');
+    open.onerror = () => reject(open.error);
+    let blocked = false;
+    open.onblocked = () => {
+      blocked = true;
+      reject(new Error('Database blocked'));
+    };
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        if (blocked) return;
+        const tx = db.transaction('documents', data ? 'readwrite' : 'readonly');
+        const store = tx.objectStore('documents');
+        const request = data ? store.put(data, product) : store.get(product);
+        tx.oncomplete = () => resolve(data ?? snapshot(request.result));
+        tx.onabort = () => reject(tx.error);
+      } catch (error) {
+        reject(error);
+      } finally {
+        db.close();
+      }
+    };
+  });
+}
+
+export async function loadDocuments(
+  product: string,
+): Promise<Documents | null> {
+  const stored = await transact(product).catch(() => null);
+  try {
+    const local = snapshot(JSON.parse(read(DOCUMENTS_PREFIX + product) ?? ''));
+    if (local && (!stored || local.savedAt > stored.savedAt)) return local;
+  } catch {}
+  return stored;
+}
+
+export function backupDocuments(
+  product: string,
+  documents: Documents,
+): boolean {
+  const data = JSON.stringify({ ...documents, savedAt: Date.now() });
+  return write(DOCUMENTS_PREFIX + product, data);
+}
+
+export async function saveDocuments(
+  product: string,
+  documents: Documents,
+): Promise<boolean> {
+  try {
+    await transact(product, { ...documents, savedAt: Date.now() });
+    return true;
+  } catch {
+    return backupDocuments(product, documents);
+  }
+}
+
 export function openDocument(current: Documents, text: string): Documents {
   const found = text ? current.texts.indexOf(text) : -1;
   if (found >= 0) return { ...current, active: found };
