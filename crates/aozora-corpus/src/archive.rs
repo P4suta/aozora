@@ -815,9 +815,11 @@ impl ArchiveBuilder {
         if let Some(permissions) = permissions {
             temporary.as_file().set_permissions(permissions)?;
         }
-        stage_archive(temporary, &out)?
-            .persist(&path)
-            .map_err(|error| ArchiveError::Io(error.error))?;
+        let staged = stage_archive(temporary, &out)?;
+        #[cfg(windows)]
+        persist_on_windows(staged, |file| file.persist(&path))?;
+        #[cfg(not(windows))]
+        staged.persist(&path).map_err(|error| error.error)?;
         sync_directory(parent)?;
         Ok(total_len_u64)
     }
@@ -830,6 +832,32 @@ fn stage_archive(
     writer.write_all(bytes)?;
     writer.as_file().sync_all()?;
     Ok(writer.into_temp_path())
+}
+
+#[cfg(any(windows, test))]
+fn persist_on_windows(
+    staged: tempfile::TempPath,
+    mut replace: impl FnMut(tempfile::TempPath) -> Result<(), tempfile::PathPersistError>,
+) -> io::Result<()> {
+    use std::thread;
+
+    const ERROR_ACCESS_DENIED: i32 = 5;
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+    let mut result = replace(staged);
+    for delay in [1, 2, 4, 8] {
+        let Err(failure) = result else {
+            return Ok(());
+        };
+        if !matches!(
+            failure.error.raw_os_error(),
+            Some(ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION)
+        ) {
+            return Err(failure.error);
+        }
+        thread::sleep(Duration::from_millis(delay));
+        result = replace(failure.path);
+    }
+    result.map_err(|failure| failure.error)
 }
 
 fn archive_destination(path: &Path) -> io::Result<PathBuf> {
@@ -1501,6 +1529,46 @@ mod tests {
         #[cfg(windows)]
         drop(probe.open(&staged).expect("open without sharing"));
         assert_eq!(fs::read(staged).expect("read staged bytes"), b"archive");
+    }
+
+    #[test]
+    fn windows_archive_replacement_retries_only_bounded_contention() {
+        for (failures, expected) in [
+            (&[5, 32][..], Ok(())),
+            (&[5, 2], Err(2)),
+            (&[5, 5, 5, 5, 32], Err(32)),
+        ] {
+            let dir = tempfile::tempdir().expect("tempdir");
+            let destination = dir.path().join("corpus.aozc");
+            fs::write(&destination, b"original").expect("existing archive");
+            let writer = tempfile::NamedTempFile::new_in(dir.path()).expect("writer");
+            let staged = stage_archive(writer, b"replacement").expect("stage archive");
+            let original_path = staged.to_path_buf();
+            let mut errors = failures.iter();
+            let result = persist_on_windows(staged, |path| {
+                assert_eq!(&*path, original_path);
+                assert_eq!(fs::read(&destination).expect("previous bytes"), b"original");
+                if let Some(&code) = errors.next() {
+                    return Err(tempfile::PathPersistError {
+                        error: io::Error::from_raw_os_error(code),
+                        path,
+                    });
+                }
+                path.persist(&destination)
+            });
+            assert_eq!(
+                result.map_err(|e| e.raw_os_error().expect("code")),
+                expected
+            );
+            assert_eq!(errors.len(), 0);
+            let contents = fs::read(&destination).expect("final bytes");
+            if expected.is_ok() {
+                assert_eq!(contents, b"replacement");
+            } else {
+                assert_eq!(contents, b"original");
+            }
+            assert!(!original_path.exists());
+        }
     }
 
     #[test]
