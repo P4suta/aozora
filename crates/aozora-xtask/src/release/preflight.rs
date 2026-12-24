@@ -12,7 +12,7 @@ const TREE_SITTER_CRATE_URL: &str = "https://crates.io/api/v1/crates/tree-sitter
 const PYPI_PROJECT_URL: &str = "https://pypi.org/pypi/aozora/json";
 const NPM_PACKAGE_URL: &str = "https://registry.npmjs.org/aozora-wasm";
 const REGISTRY_USER_AGENT: &str =
-    "aozora-xtask release-preflight (+https://github.com/P4suta/aozora)";
+    "aozora-xtask release-preflight (+https://github.com/34dipity/aozora)";
 const CURL_OUTPUT_SINK: &str = "/dev/null";
 const REGISTRY_TIMEOUT_SECONDS: &str = "30";
 
