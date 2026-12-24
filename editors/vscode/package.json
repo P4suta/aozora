@@ -9,13 +9,13 @@
   "icon": "media/icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/P4suta/aozora.git",
+    "url": "https://github.com/34dipity/aozora.git",
     "directory": "editors/vscode"
   },
   "bugs": {
-    "url": "https://github.com/P4suta/aozora/issues"
+    "url": "https://github.com/34dipity/aozora/issues"
   },
-  "homepage": "https://github.com/P4suta/aozora/tree/main/editors/vscode#readme",
+  "homepage": "https://github.com/34dipity/aozora/tree/main/editors/vscode#readme",
   "engines": {
     "vscode": "^1.91.0"
   },

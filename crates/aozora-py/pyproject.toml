@@ -37,10 +37,10 @@ test = ["pytest>=8"]
 dev = ["pytest>=8", "mypy>=1.11", "maturin>=1.9,<2.0"]
 
 [project.urls]
-Homepage = "https://p4suta.github.io/aozora/"
-Repository = "https://github.com/P4suta/aozora"
-Issues = "https://github.com/P4suta/aozora/issues"
-Changelog = "https://github.com/P4suta/aozora/blob/main/CHANGELOG.md"
+Homepage = "https://34dipity.github.io/aozora/"
+Repository = "https://github.com/34dipity/aozora"
+Issues = "https://github.com/34dipity/aozora/issues"
+Changelog = "https://github.com/34dipity/aozora/blob/main/CHANGELOG.md"
 
 [tool.maturin]
 manifest-path = "Cargo.toml"

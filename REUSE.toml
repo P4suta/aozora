@@ -1,7 +1,7 @@
 version = 1
 SPDX-PackageName = "aozora"
 SPDX-PackageSupplier = "aozora contributors"
-SPDX-PackageDownloadLocation = "https://github.com/P4suta/aozora"
+SPDX-PackageDownloadLocation = "https://github.com/34dipity/aozora"
 
 [[annotations]]
 path = "**"
