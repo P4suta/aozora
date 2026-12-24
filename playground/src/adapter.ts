@@ -15,7 +15,7 @@ import { DEFAULT_SAMPLE_ID, readWork, SAMPLES, WORK_URL } from './samples';
 type EngineModule = typeof import('./adapter-engine');
 type EditorModule = typeof import('./editor-controller');
 
-const REPOSITORY_URL = 'https://github.com/P4suta/aozora';
+const REPOSITORY_URL = 'https://github.com/34dipity/aozora';
 
 let engineReady = false;
 const activeEditors = new Set<EngineAwareEditorController>();

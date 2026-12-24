@@ -12,6 +12,12 @@ import { Document } from './wasm-loader';
 
 playgroundAdapterContract('Aozora Notation', aozoraPlaygroundAdapter);
 
+it('links the repository of the current account', () => {
+  expect(aozoraPlaygroundAdapter.product.repositoryUrl).toBe(
+    'https://github.com/34dipity/aozora',
+  );
+});
+
 describe('Aozora PlaygroundAdapter', () => {
   afterEach(() => {
     vi.restoreAllMocks();
