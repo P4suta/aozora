@@ -29,8 +29,8 @@ Download `aozora-go.tar.gz`, verify it against its `.sha256`, and extract
 it into your project (for example under `third_party/`):
 
 ```sh
-curl -LO https://github.com/P4suta/aozora/releases/latest/download/aozora-go.tar.gz
-curl -LO https://github.com/P4suta/aozora/releases/latest/download/aozora-go.tar.gz.sha256
+curl -LO https://github.com/34dipity/aozora/releases/latest/download/aozora-go.tar.gz
+curl -LO https://github.com/34dipity/aozora/releases/latest/download/aozora-go.tar.gz.sha256
 sha256sum --check aozora-go.tar.gz.sha256
 mkdir -p third_party && tar -xzf aozora-go.tar.gz -C third_party
 ```

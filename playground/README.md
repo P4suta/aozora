@@ -1,6 +1,6 @@
 # Aozora playground
 
-Use the [playground](https://p4suta.github.io/aozora/playground/) to write and preview Aozora Bunko notation.
+Use the [playground](https://34dipity.github.io/aozora/playground/) to write and preview Aozora Bunko notation.
 React 19, Adobe Spectrum 2, and CodeMirror 6 run alongside the WebAssembly parser.
 The private `../playground-ui/` package provides the app shell that Aozora Flavored Markdown shares byte for byte.
 

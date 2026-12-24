@@ -1,10 +1,7 @@
 # aozora — VS Code extension for aozora-flavored markdown
 
-青空文庫記法 (`.afm` / `.aozora` / `.aozora.txt`) を VS Code で書くための
-拡張機能。言語サーバは
-[`aozora`](https://github.com/P4suta/aozora/tree/main/crates/aozora-cli)
-CLI に組み込まれた `aozora lsp` サブコマンド (in-process) で、そのクライアント
-として診断・フォーマット・補完・プレビューをサーバに委ねる。
+青空文庫記法 (`.afm` / `.aozora` / `.aozora.txt`) を VS Code で書くための拡張機能。
+言語サーバは [`aozora`](https://github.com/34dipity/aozora/tree/main/crates/aozora-cli) CLI に組み込まれた `aozora lsp` サブコマンド (in-process) で、そのクライアントとして診断・フォーマット・補完・プレビューをサーバに委ねる。
 コマンドは Command Palette の `Aozora:` プレフィクスから引ける。
 
 ## インストール
@@ -33,4 +30,4 @@ Apache-2.0 OR MIT, at your option.
 
 ## ソース・バグ報告
 
-[github.com/P4suta/aozora](https://github.com/P4suta/aozora) — issues / PR 歓迎。
+[github.com/34dipity/aozora](https://github.com/34dipity/aozora) — issues / PR 歓迎。
