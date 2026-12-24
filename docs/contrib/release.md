@@ -91,13 +91,17 @@ gh attestation verify aozora-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo 34dip
 
 ### Provenance of releases up to version 0.5.0
 
-The provenance of these releases carries the former account name and the repository ID `1223338303`.
-Replace the last command with this one for them, and accept the file only when each printed line is that ID:
+The provenance of these releases carries the former login and the repository ID `1223338303`.
+Replace the last command with these two for them:
 
 ```sh
-gh attestation verify FILE --repo P4suta/aozora --format json \
+gh attestation download FILE --repo 34dipity/aozora
+gh attestation verify FILE --bundle BUNDLE --repo P4suta/aozora --format json \
   --jq '.[].verificationResult.signature.certificate.sourceRepositoryIdentifier'
 ```
+
+`BUNDLE` is the file that the first command writes.
+Accept `FILE` only when each printed line is the repository ID.
 
 ## Semantic versioning
 
