@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 To report a vulnerability, email [security@yasunobu.dev](mailto:security@yasunobu.dev) with the subject `[aozora security] <short summary>`.
-You can also use [GitHub's private reporting form](https://github.com/P4suta/aozora/security/advisories/new).
+You can also use [GitHub's private reporting form](https://github.com/34dipity/aozora/security/advisories/new).
 Keep vulnerability details out of public issues.
 
 Examples include parser crashes on untrusted input, memory-safety violations, and HTML-injection bypasses in the renderer.
@@ -64,18 +64,19 @@ Release credentials and verification use these controls:
 - **Approval-gated publishing.**
   Publishing and signing jobs use the `release` GitHub environment.
   Release proposals, crates.io release orchestration, and automation credential verification use `release-plz`.
-  Both environments require approval by `P4suta` and prevent administrator bypass.
+  Both environments require approval by `34dipity` and prevent administrator bypass.
   The `release` environment permits `main` and tags matching `v*` or `vscode-v*`.
   The `release-plz` environment permits only `main`.
 - **Build provenance.**
   Release artifacts carry Sigstore-backed SLSA Build L2 provenance.
-  Verify it with `gh attestation verify <artifact> --repo P4suta/aozora`.
+  Verify it with `gh attestation verify <artifact> --repo 34dipity/aozora`.
+  Releases up to version 0.5.0 carry the former account name, so write `P4suta/aozora` for them.
 - **Continuous self-assessment.**
-  [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/P4suta/aozora) checks token permissions, SHA-pinned actions, and dangerous workflows.
+  [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/34dipity/aozora) checks token permissions, SHA-pinned actions, and dangerous workflows.
   The workflow reports findings to code scanning.
 
-The [release secrets runbook](https://github.com/P4suta/aozora/blob/main/docs/contrib/releasing-secrets.md) describes credential setup and verification.
-[ADR-0020](https://github.com/P4suta/aozora/blob/main/docs/adr/0020-release-secret-hardening-trusted-publishing.md) records the credential design.
+The [release secrets runbook](https://github.com/34dipity/aozora/blob/main/docs/contrib/releasing-secrets.md) describes credential setup and verification.
+[ADR-0020](https://github.com/34dipity/aozora/blob/main/docs/adr/0020-release-secret-hardening-trusted-publishing.md) records the credential design.
 
 ## Supported versions
 

@@ -84,10 +84,12 @@ gh workflow run publish-extism-wasm.yml -f commit="$commit" -f tag="$tag" -f dry
 After downloading an asset, verify the immutable-release attestation and build provenance:
 
 ```sh
-gh release verify vX.Y.Z --repo P4suta/aozora
-gh release verify-asset vX.Y.Z ./aozora-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo P4suta/aozora
-gh attestation verify aozora-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo P4suta/aozora
+gh release verify vX.Y.Z --repo 34dipity/aozora
+gh release verify-asset vX.Y.Z ./aozora-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo 34dipity/aozora
+gh attestation verify aozora-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo 34dipity/aozora
 ```
+
+Releases up to version 0.5.0 carry the former account name, so write `P4suta/aozora` for them.
 
 ## Semantic versioning
 
