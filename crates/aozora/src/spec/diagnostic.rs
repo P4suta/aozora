@@ -153,7 +153,9 @@ pub enum Diagnostic {
     )]
     #[diagnostic(
         code("aozora::lex::source_contains_pua"),
-        url("https://p4suta.github.io/aozora-notation-spec/diagnostics.html#source-contains-pua"),
+        url(
+            "https://34dipity.github.io/aozora-notation-spec/diagnostics.html#source-contains-pua"
+        ),
         severity(Warning),
         help(
             "the lexer reserves U+E001..U+E004 as inline/block markers; \
@@ -178,7 +180,7 @@ pub enum Diagnostic {
     )]
     #[diagnostic(
         code("aozora::lex::unclosed_bracket"),
-        url("https://p4suta.github.io/aozora-notation-spec/diagnostics.html#unclosed-bracket"),
+        url("https://34dipity.github.io/aozora-notation-spec/diagnostics.html#unclosed-bracket"),
         help(
             "the opener has no matching close delimiter — either the close \
              was omitted or an earlier close matched a nested opener"
@@ -198,7 +200,7 @@ pub enum Diagnostic {
     #[error("unmatched Aozora {} close delimiter", .kind.close_str())]
     #[diagnostic(
         code("aozora::lex::unmatched_close"),
-        url("https://p4suta.github.io/aozora-notation-spec/diagnostics.html#unmatched-close"),
+        url("https://34dipity.github.io/aozora-notation-spec/diagnostics.html#unmatched-close"),
         help(
             "no matching open on the pairing stack — either the open was \
              omitted or an inner unmatched close consumed it"
@@ -219,7 +221,7 @@ pub enum Diagnostic {
     #[diagnostic(
         code("aozora::lex::accent_decomposition_applied"),
         url(
-            "https://p4suta.github.io/aozora-notation-spec/diagnostics.html#accent-decomposition-applied"
+            "https://34dipity.github.io/aozora-notation-spec/diagnostics.html#accent-decomposition-applied"
         ),
         severity(Advice),
         help(
@@ -239,7 +241,7 @@ pub enum Diagnostic {
     #[error("gaiji reference resolved to neither Unicode nor JIS X 0213")]
     #[diagnostic(
         code("aozora::lex::unresolved_gaiji"),
-        url("https://p4suta.github.io/aozora-notation-spec/diagnostics.html#unresolved-gaiji"),
+        url("https://34dipity.github.io/aozora-notation-spec/diagnostics.html#unresolved-gaiji"),
         severity(Warning),
         help(
             "no JIS X 0213 men-ku-ten or U+XXXX reference matched and the \
@@ -260,7 +262,7 @@ pub enum Diagnostic {
     #[diagnostic(
         code("aozora::lex::mismatched_container_close"),
         url(
-            "https://p4suta.github.io/aozora-notation-spec/diagnostics.html#mismatched-container-close"
+            "https://34dipity.github.io/aozora-notation-spec/diagnostics.html#mismatched-container-close"
         ),
         help(
             "the close directive names a different container family than the \
@@ -286,7 +288,7 @@ pub enum Diagnostic {
     #[diagnostic(
         code("aozora::lint::non_canonical_directive"),
         url(
-            "https://github.com/P4suta/aozora/blob/main/docs/adr/\
+            "https://github.com/34dipity/aozora/blob/main/docs/adr/\
              0022-notation-hygiene-layer-roles.md"
         ),
         severity(Warning),
@@ -310,7 +312,7 @@ pub enum Diagnostic {
     #[error("ruby base given but reading is empty")]
     #[diagnostic(
         code("aozora::lex::empty_ruby_reading"),
-        url("https://p4suta.github.io/aozora-notation-spec/diagnostics.html#empty-ruby-reading"),
+        url("https://34dipity.github.io/aozora-notation-spec/diagnostics.html#empty-ruby-reading"),
         help(
             "the `《…》` reading after the `｜` base is empty — supply a reading \
              or remove the `｜…《》` markers to keep the base as plain text"
@@ -328,7 +330,7 @@ pub enum Diagnostic {
     #[error("ruby reading contains a nested ruby")]
     #[diagnostic(
         code("aozora::lex::nested_ruby"),
-        url("https://p4suta.github.io/aozora-notation-spec/diagnostics.html#nested-ruby"),
+        url("https://34dipity.github.io/aozora-notation-spec/diagnostics.html#nested-ruby"),
         help(
             "ruby cannot nest — close the outer reading before the inner `《`, \
              or remove the inner `《…》`"
@@ -347,7 +349,7 @@ pub enum Diagnostic {
     #[diagnostic(
         code("aozora::lex::unrecognised_container_directive"),
         url(
-            "https://p4suta.github.io/aozora-notation-spec/diagnostics.html#unrecognised-container-directive"
+            "https://34dipity.github.io/aozora-notation-spec/diagnostics.html#unrecognised-container-directive"
         ),
         severity(Warning),
         help(
@@ -367,7 +369,9 @@ pub enum Diagnostic {
     #[error("縦中横 target not found in the preceding text")]
     #[diagnostic(
         code("aozora::lex::tcy_target_not_found"),
-        url("https://p4suta.github.io/aozora-notation-spec/diagnostics.html#tcy-target-not-found"),
+        url(
+            "https://34dipity.github.io/aozora-notation-spec/diagnostics.html#tcy-target-not-found"
+        ),
         severity(Warning),
         help(
             "the quoted 縦中横 target must occur earlier in the line — check the \
@@ -387,7 +391,7 @@ pub enum Diagnostic {
     #[diagnostic(
         code("aozora::lex::bouten_target_ambiguous"),
         url(
-            "https://p4suta.github.io/aozora-notation-spec/diagnostics.html#bouten-target-ambiguous"
+            "https://34dipity.github.io/aozora-notation-spec/diagnostics.html#bouten-target-ambiguous"
         ),
         severity(Warning),
         help(
@@ -408,7 +412,7 @@ pub enum Diagnostic {
     #[diagnostic(
         code("aozora::lex::forward_referent_not_stylable"),
         url(
-            "https://p4suta.github.io/aozora-notation-spec/diagnostics.html#forward-referent-not-stylable"
+            "https://34dipity.github.io/aozora-notation-spec/diagnostics.html#forward-referent-not-stylable"
         ),
         severity(Warning),
         help(
@@ -430,7 +434,7 @@ pub enum Diagnostic {
     #[diagnostic(
         code("aozora::lex::break_in_single_line_container"),
         url(
-            "https://p4suta.github.io/aozora-notation-spec/diagnostics.html#break-in-single-line-container"
+            "https://34dipity.github.io/aozora-notation-spec/diagnostics.html#break-in-single-line-container"
         ),
         severity(Warning),
         help(
@@ -454,7 +458,7 @@ pub enum Diagnostic {
     #[diagnostic(
         code("aozora::lex::bracketed_kaeriten_no_pair"),
         url(
-            "https://p4suta.github.io/aozora-notation-spec/diagnostics.html#bracketed-kaeriten-no-pair"
+            "https://34dipity.github.io/aozora-notation-spec/diagnostics.html#bracketed-kaeriten-no-pair"
         ),
         help(
             "a return mark needs its family base somewhere in the document — \
@@ -475,7 +479,7 @@ pub enum Diagnostic {
     #[diagnostic(
         code("aozora::lex::kaeriten_outside_kanbun"),
         url(
-            "https://p4suta.github.io/aozora-notation-spec/diagnostics.html#kaeriten-outside-kanbun"
+            "https://34dipity.github.io/aozora-notation-spec/diagnostics.html#kaeriten-outside-kanbun"
         ),
         severity(Warning),
         help(
@@ -497,7 +501,7 @@ pub enum Diagnostic {
     #[diagnostic(
         code("aozora::lex::mismatched_bouten_container"),
         url(
-            "https://p4suta.github.io/aozora-notation-spec/diagnostics.html#mismatched-bouten-container"
+            "https://34dipity.github.io/aozora-notation-spec/diagnostics.html#mismatched-bouten-container"
         ),
         help(
             "close a 傍点 range with `［＃傍点終わり］` (any 点 variant) and a 傍線 \
@@ -521,11 +525,11 @@ pub enum Diagnostic {
     #[error("internal aozora pipeline check failed: {}", check.as_code())]
     #[diagnostic(
         code("aozora::internal"),
-        url("https://github.com/P4suta/aozora/issues"),
+        url("https://github.com/34dipity/aozora/issues"),
         help(
             "this is a pipeline-internal sanity check; appearance \
              indicates a bug in aozora — please report at \
-             https://github.com/P4suta/aozora/issues with the source \
+             https://github.com/34dipity/aozora/issues with the source \
              that triggered it"
         )
     )]

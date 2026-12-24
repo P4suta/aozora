@@ -351,7 +351,7 @@ const NODE_PAGES: &[(&str, &str)] = &[
 
 /// Falls back to the kind summary when no embedded page exists.
 fn explain_kind(tag: &str) -> Option<String> {
-    const NOTATION_SPEC_URL: &str = "https://p4suta.github.io/aozora-notation-spec/";
+    const NOTATION_SPEC_URL: &str = "https://34dipity.github.io/aozora-notation-spec/";
     if let Some((_, body)) = NODE_PAGES.iter().find(|(t, _)| *t == tag) {
         return Some((*body).to_owned());
     }
