@@ -306,8 +306,8 @@ mod tests {
         assert!(
             extends
                 .iter()
-                .any(|preset| preset == "github>P4suta/renovate-config"),
-            "renovate.json layers on the shared P4suta policy: {extends:?}"
+                .any(|preset| preset == "github>34dipity/renovate-config"),
+            "renovate.json layers on the shared 34dipity policy: {extends:?}"
         );
     }
 
