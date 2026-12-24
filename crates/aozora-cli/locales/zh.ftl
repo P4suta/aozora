@@ -267,19 +267,19 @@ diag-unregistered-sentinel-title = 未登记的内部 sentinel（流水线内部
 diag-unregistered-sentinel-body =
     检测到未登记的私用区 sentinel（流水线内部一致性错误）。
 
-    这很可能是 aozora crate 的缺陷。请附上复现步骤提交 issue: https://github.com/P4suta/aozora/issues
+    这很可能是 aozora crate 的缺陷。请附上复现步骤提交 issue: https://github.com/34dipity/aozora/issues
 
 diag-registry-out-of-order-title = 占位符注册表顺序破坏（流水线内部错误）
 diag-registry-out-of-order-body =
     占位符注册表的顺序已被破坏（流水线内部一致性错误）。
 
-    这可能是 aozora crate 的缺陷。请附上复现步骤提交 issue: https://github.com/P4suta/aozora/issues
+    这可能是 aozora crate 的缺陷。请附上复现步骤提交 issue: https://github.com/34dipity/aozora/issues
 
 diag-registry-position-mismatch-title = 占位符注册表位置不一致（流水线内部错误）
 diag-registry-position-mismatch-body =
     占位符注册表条目的位置信息与预期不符（流水线内部一致性错误）。
 
-    这可能是 aozora crate 的缺陷。请附上复现步骤提交 issue: https://github.com/P4suta/aozora/issues
+    这可能是 aozora crate 的缺陷。请附上复现步骤提交 issue: https://github.com/34dipity/aozora/issues
 
 ## doctor
 ##
