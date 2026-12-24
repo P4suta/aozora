@@ -19,11 +19,11 @@ editing.
 ## Documentation
 
 - [API reference](https://docs.rs/aozora) — including which features gate what
-- [Examples](https://github.com/P4suta/aozora/tree/main/crates/aozora/examples)
-- [Notation specification](https://p4suta.github.io/aozora-notation-spec/)
-- [Playground](https://p4suta.github.io/aozora/playground/) — try it in the browser
+- [Examples](https://github.com/34dipity/aozora/tree/main/crates/aozora/examples)
+- [Notation specification](https://34dipity.github.io/aozora-notation-spec/)
+- [Playground](https://34dipity.github.io/aozora/playground/) — try it in the browser
 
-See the [project contacts](https://github.com/P4suta/aozora#contact) for bug reports, feature requests, and private inquiries.
+See the [project contacts](https://github.com/34dipity/aozora#contact) for bug reports, feature requests, and private inquiries.
 
 ## License
 

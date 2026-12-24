@@ -369,9 +369,9 @@ mod tests {
     #[test]
     fn release_inputs_require_unique_typed_values() {
         let valid = "\
-AOZORA_CORPUS_REPOSITORY=P4suta/aozorabunko_text\n\
+AOZORA_CORPUS_REPOSITORY=34dipity/aozorabunko_text\n\
 AOZORA_CORPUS_SHA=b1ec9a7fa46de8dd5acc33378428c899e86bfb32\n\
-AOZORA_SPEC_REPOSITORY=P4suta/aozora-notation-spec\n\
+AOZORA_SPEC_REPOSITORY=34dipity/aozora-notation-spec\n\
 AOZORA_SPEC_SHA=a5473069f219000f7306a012e79e3ea393406680\n";
         assert_eq!(release_input_violations(valid), Vec::<String>::new());
 
@@ -383,7 +383,7 @@ AOZORA_SPEC_SHA=a5473069f219000f7306a012e79e3ea393406680\n";
         );
 
         let mutable = valid
-            .replace("P4suta/aozora-notation-spec", "main")
+            .replace("34dipity/aozora-notation-spec", "main")
             .replace("a5473069f219000f7306a012e79e3ea393406680", "release");
         let violations = release_input_violations(&mutable);
         assert_eq!(violations.len(), 2, "repository and SHA are both rejected");

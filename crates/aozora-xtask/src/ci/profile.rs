@@ -14,7 +14,7 @@ struct RunRow {
     id: u64,
 }
 
-const DEFAULT_OWNER: &str = "P4suta";
+const DEFAULT_OWNER: &str = "34dipity";
 const DEFAULT_REPO: &str = "aozora";
 const DEFAULT_WORKFLOW: &str = "ci";
 const DEFAULT_BRANCH: &str = "main";
@@ -404,6 +404,16 @@ fn trim(s: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profile_reads_the_current_repository() {
+        let command = ProfileArgs::augment_args(clap::Command::new("profile"));
+        let repository = command
+            .get_arguments()
+            .find(|argument| argument.get_id() == "repo")
+            .expect("a repository argument");
+        assert_eq!(repository.get_default_values(), ["34dipity/aozora"]);
+    }
 
     #[test]
     fn rfc3339_z_round_trip() {

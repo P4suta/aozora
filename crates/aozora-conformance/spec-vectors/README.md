@@ -1,8 +1,6 @@
 # Vendored conformance vectors
 
-This directory is a **vendored copy** of the conformance corpus from the
-sibling specification repository
-[`aozora-notation-spec`](https://github.com/P4suta/aozora-notation-spec):
+This directory is a **vendored copy** of the conformance corpus from the sibling specification repository [`aozora-notation-spec`](https://github.com/34dipity/aozora-notation-spec):
 
 ```
 spec-vectors/

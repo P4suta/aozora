@@ -23,7 +23,7 @@ const MAX_BATCH_SOURCE_BYTES: u64 = 64 * 1024 * 1024;
 const PARALLEL_FILE_COUNT_THRESHOLD: usize = 4;
 const FORMAT_PANIC_MESSAGE: &str = "the formatter panicked while processing this input; no files were \
     modified. This is a bug — please report it at \
-    https://github.com/P4suta/aozora/issues";
+    https://github.com/34dipity/aozora/issues";
 
 #[derive(Debug)]
 pub(crate) struct Formatted {

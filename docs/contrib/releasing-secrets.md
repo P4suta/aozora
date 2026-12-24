@@ -17,8 +17,8 @@ Both environments require owner approval and prohibit administrator bypass:
 
 | | reviewer | branches / tags | why |
 | --- | --- | --- | --- |
-| `release` | `P4suta` | `main`, `v*`, `vscode-v*` | approve package publishers and draft assembly |
-| `release-plz` | `P4suta` | `main` | approve release proposals, crates.io orchestration, and automation credential verification |
+| `release` | `34dipity` | `main`, `v*`, `vscode-v*` | approve package publishers and draft assembly |
+| `release-plz` | `34dipity` | `main` | approve release proposals, crates.io orchestration, and automation credential verification |
 
 A job can't reach environment secrets or request its OIDC token before the protection rules pass.
 GitHub waits for those rules before sending the job to a runner.
@@ -43,32 +43,32 @@ A workflow that names an absent environment creates it without protection rules.
 
 ```sh
 uid=$(gh api user --jq .id)
-gh api -X PUT repos/P4suta/aozora/environments/release --input - <<EOF
+gh api -X PUT repos/34dipity/aozora/environments/release --input - <<EOF
 {"wait_timer":0,"can_admins_bypass":false,
  "reviewers":[{"type":"User","id":$uid}],
  "deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
 EOF
 
-gh api -X POST repos/P4suta/aozora/environments/release/deployment-branch-policies -f name='main'      -f type=branch
-gh api -X POST repos/P4suta/aozora/environments/release/deployment-branch-policies -f name='v*'        -f type=tag
-gh api -X POST repos/P4suta/aozora/environments/release/deployment-branch-policies -f name='vscode-v*' -f type=tag
+gh api -X POST repos/34dipity/aozora/environments/release/deployment-branch-policies -f name='main'      -f type=branch
+gh api -X POST repos/34dipity/aozora/environments/release/deployment-branch-policies -f name='v*'        -f type=tag
+gh api -X POST repos/34dipity/aozora/environments/release/deployment-branch-policies -f name='vscode-v*' -f type=tag
 ```
 
 ### 2. The `release-plz` environment and GitHub App
 
 ```sh
 uid=$(gh api user --jq .id)
-gh api -X PUT repos/P4suta/aozora/environments/release-plz --input - <<EOF
+gh api -X PUT repos/34dipity/aozora/environments/release-plz --input - <<EOF
 {"wait_timer":0,"can_admins_bypass":false,
  "reviewers":[{"type":"User","id":$uid}],
  "deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
 EOF
-gh api -X POST repos/P4suta/aozora/environments/release-plz/deployment-branch-policies -f name='main' -f type=branch
+gh api -X POST repos/34dipity/aozora/environments/release-plz/deployment-branch-policies -f name='main' -f type=branch
 ```
 
 release-plz must push the `v*` tag as a GitHub App because tags pushed with `GITHUB_TOKEN` don't trigger downstream workflows.
 Create a GitHub App with repository permissions **Contents: R/W** and **Pull requests: R/W**, without a webhook.
-Install it on `P4suta/aozora`, generate a private key, and keep both the Client ID and numeric App ID.
+Install it on `34dipity/aozora`, generate a private key, and keep both the Client ID and numeric App ID.
 The identifiers serve different operations.
 
 The workflow fetches `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_PRIVATE_KEY` from Doppler project `aozora`, configuration `automation`.
@@ -103,7 +103,7 @@ First publication requires a temporary token because of two crates.io constraint
 Bootstrap for the first release containing a new crate:
 
 1. Before merging the Release PR, register Trusted Publishers for every existing crate.
-   Use owner `P4suta`, repository `aozora`, workflow `release-plz.yml`, and environment `release-plz`.
+   Use owner `34dipity`, repository `aozora`, workflow `release-plz.yml`, and environment `release-plz`.
 2. Create a crates.io token with publish-new and publish-update scopes.
    Add it as the `CARGO_REGISTRY_TOKEN` secret on the `release-plz` environment.
 3. In a bootstrap-only PR, add `CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}` to the `release-plz release` action's `env:`.
@@ -126,7 +126,7 @@ Use the next normal release to verify the exchange.
 ### 4. PyPI pending publisher
 
 PyPI supports a pending publisher without a bootstrap token.
-Add a pending publisher for distribution `aozora`, owner `P4suta`, repository `aozora`, workflow `publish-pypi.yml`, and environment `release`.
+Add a pending publisher for distribution `aozora`, owner `34dipity`, repository `aozora`, workflow `publish-pypi.yml`, and environment `release`.
 
 A pending publisher doesn't reserve the package name until first use.
 Register and publish in the same release window.
@@ -135,7 +135,7 @@ The first OIDC upload creates the project and promotes the publisher.
 ### 5. Package trusted publisher
 
 The `aozora-wasm` package already exists and needs no npm token bootstrap.
-Register its trusted publisher with owner `P4suta`, repository `aozora`, workflow `publish-npm.yml`, and environment `release`.
+Register its trusted publisher with owner `34dipity`, repository `aozora`, workflow `publish-npm.yml`, and environment `release`.
 Trusted Publishing requires npm CLI ≥ 11.5.1 and Node ≥ 22.14.0.
 The workflow upgrades npm on the runner.
 
@@ -168,7 +168,7 @@ gh secret delete OVSX_PAT
 gh secret list --env release          # empty is expected for package-only OIDC
 gh secret list                        # publish tokens must be absent
 gh secret list --env release-plz      # App credentials; bootstrap token only temporarily
-gh api repos/P4suta/aozora/environments/release/deployment-branch-policies
+gh api repos/34dipity/aozora/environments/release/deployment-branch-policies
 ```
 
 The `Scorecard supply-chain security` workflow checks Token-Permissions and Pinned-Dependencies.

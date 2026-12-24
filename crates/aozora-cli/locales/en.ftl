@@ -283,19 +283,19 @@ diag-unregistered-sentinel-title = Unregistered internal sentinel (pipeline-inte
 diag-unregistered-sentinel-body =
     An unregistered private-use sentinel was detected (a pipeline-internal consistency error).
 
-    This is most likely a bug in the aozora crate. Please report it with steps to reproduce: https://github.com/P4suta/aozora/issues
+    This is most likely a bug in the aozora crate. Please report it with steps to reproduce: https://github.com/34dipity/aozora/issues
 
 diag-registry-out-of-order-title = Placeholder registry out of order (pipeline-internal error)
 diag-registry-out-of-order-body =
     The placeholder registry is out of order (a pipeline-internal consistency error).
 
-    This may be a bug in the aozora crate. Please report it with steps to reproduce: https://github.com/P4suta/aozora/issues
+    This may be a bug in the aozora crate. Please report it with steps to reproduce: https://github.com/34dipity/aozora/issues
 
 diag-registry-position-mismatch-title = Placeholder registry position mismatch (pipeline-internal error)
 diag-registry-position-mismatch-body =
     A placeholder registry entry's position disagrees with the expected sentinel (a pipeline-internal consistency error).
 
-    This may be a bug in the aozora crate. Please report it with steps to reproduce: https://github.com/P4suta/aozora/issues
+    This may be a bug in the aozora crate. Please report it with steps to reproduce: https://github.com/34dipity/aozora/issues
 
 ## doctor
 ##

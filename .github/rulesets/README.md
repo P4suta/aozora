@@ -1,6 +1,6 @@
 # Repository rulesets
 
-These JSON files mirror the active rulesets for `P4suta/aozora` in GitHub's import/export shape.
+These JSON files mirror the active rulesets for `34dipity/aozora` in GitHub's import/export shape.
 They omit server-managed metadata and can be imported through the settings UI or applied through the REST API.
 
 | File | Live name | Target | Protection |
@@ -17,7 +17,7 @@ The `required` check gates merges; `release-ready` qualifies the exact commit fo
 List the live rulesets and identify each by its name and target:
 
 ```sh
-REPO=P4suta/aozora
+REPO=34dipity/aozora
 gh api --method GET "repos/$REPO/rulesets" --jq '.[] | {id, name, target, enforcement}'
 ```
 

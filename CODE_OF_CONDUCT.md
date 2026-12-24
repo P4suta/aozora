@@ -7,7 +7,7 @@ Read the authoritative text at contributor-covenant.org.
 
 ## Enforcement
 
-Reports of conduct violations should reach the maintainers privately through a **GitHub private security advisory** at <https://github.com/P4suta/aozora/security/advisories/new>.
+Reports of conduct violations should reach the maintainers privately through a **GitHub private security advisory** at <https://github.com/34dipity/aozora/security/advisories/new>.
 Use a title that identifies a conduct concern when submitting a private advisory.
 
 Don't open public issues for personal conduct complaints.

@@ -16,7 +16,7 @@ const FOLD_MODIFIERS =
 const MAX_SCREENSHOT_DIFF_PIXEL_RATIO = 0.01;
 const MOBILE_EDITOR_BOTTOM_TOLERANCE_PX = 4;
 const ANNOTATION_GUIDE_URL = 'https://www.aozora.gr.jp/annotation/';
-const REPOSITORY_URL = 'https://github.com/P4suta/aozora';
+const REPOSITORY_URL = 'https://github.com/34dipity/aozora';
 
 const clientErrors = new WeakMap<Page, string[]>();
 

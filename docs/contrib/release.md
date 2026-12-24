@@ -84,10 +84,24 @@ gh workflow run publish-extism-wasm.yml -f commit="$commit" -f tag="$tag" -f dry
 After downloading an asset, verify the immutable-release attestation and build provenance:
 
 ```sh
-gh release verify vX.Y.Z --repo P4suta/aozora
-gh release verify-asset vX.Y.Z ./aozora-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo P4suta/aozora
-gh attestation verify aozora-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo P4suta/aozora
+gh release verify vX.Y.Z --repo 34dipity/aozora
+gh release verify-asset vX.Y.Z ./aozora-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo 34dipity/aozora
+gh attestation verify aozora-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo 34dipity/aozora
 ```
+
+### Provenance of releases up to version 0.5.0
+
+The provenance of these releases carries the former login and the repository ID `1223338303`.
+Replace the last command with these two for them:
+
+```sh
+gh attestation download FILE --repo 34dipity/aozora
+gh attestation verify FILE --bundle BUNDLE --repo P4suta/aozora --format json \
+  --jq '.[].verificationResult.signature.certificate.sourceRepositoryIdentifier'
+```
+
+`BUNDLE` is the file that the first command writes.
+Accept `FILE` only when each printed line is the repository ID.
 
 ## Semantic versioning
 

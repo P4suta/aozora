@@ -272,19 +272,19 @@ diag-unregistered-sentinel-title = 未登録の内部 sentinel（パイプライ
 diag-unregistered-sentinel-body =
     未登録の私用領域 sentinel が検出されました (pipeline 内部の整合性エラー)。
 
-    これは aozora クレートのバグの可能性が高いです。再現手順を添えて issue で報告してください: https://github.com/P4suta/aozora/issues
+    これは aozora クレートのバグの可能性が高いです。再現手順を添えて issue で報告してください: https://github.com/34dipity/aozora/issues
 
 diag-registry-out-of-order-title = プレースホルダーレジストリの順序破壊（パイプライン内部エラー）
 diag-registry-out-of-order-body =
     プレースホルダーレジストリの順序が崩れています (pipeline 内部の整合性エラー)。
 
-    aozora クレートのバグの可能性があります。再現手順を添えて issue で報告してください: https://github.com/P4suta/aozora/issues
+    aozora クレートのバグの可能性があります。再現手順を添えて issue で報告してください: https://github.com/34dipity/aozora/issues
 
 diag-registry-position-mismatch-title = プレースホルダーレジストリの位置不一致（パイプライン内部エラー）
 diag-registry-position-mismatch-body =
     プレースホルダーレジストリの位置情報が期待と異なっています (pipeline 内部の整合性エラー)。
 
-    aozora クレートのバグの可能性があります。再現手順を添えて issue で報告してください: https://github.com/P4suta/aozora/issues
+    aozora クレートのバグの可能性があります。再現手順を添えて issue で報告してください: https://github.com/34dipity/aozora/issues
 
 ## doctor
 ##

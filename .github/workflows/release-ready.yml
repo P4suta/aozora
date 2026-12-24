@@ -1260,7 +1260,7 @@ jobs:
     permissions:
       actions: read # SAFETY: The real-work gate reads the qualified run artifacts under ADR-0042.
       contents: read
-    uses: P4suta/aozora-wasm-static-html-example/.github/workflows/release-gate.yml@bb0b2b364ee048313292bf1299e1601fd8d6ac6a
+    uses: 34dipity/aozora-wasm-static-html-example/.github/workflows/release-gate.yml@bb0b2b364ee048313292bf1299e1601fd8d6ac6a
     with:
       lab_commit: bb0b2b364ee048313292bf1299e1601fd8d6ac6a
       aozora_commit: ${{ github.sha }}

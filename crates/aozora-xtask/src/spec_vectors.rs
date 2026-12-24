@@ -63,7 +63,7 @@ fn check() -> Result<(), String> {
     if !spec_vectors.is_dir() {
         return Err(format!(
             "sibling spec repo not found at {} (set {SPEC_REPO_ENV}, or check out \
-             P4suta/aozora-notation-spec).",
+             34dipity/aozora-notation-spec).",
             spec.display()
         ));
     }

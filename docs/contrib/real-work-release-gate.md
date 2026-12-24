@@ -6,8 +6,8 @@
 
 `.github/release-inputs.env` pins these repositories with full commit SHAs:
 
-- `P4suta/aozora-rights-filtered-corpus` for UTF-8 sources and rights evidence.
-- `P4suta/aozora-wasm-static-html-example` for the release lab and reusable workflow.
+- `34dipity/aozora-rights-filtered-corpus` for UTF-8 sources and rights evidence.
+- `34dipity/aozora-wasm-static-html-example` for the release lab and reusable workflow.
 
 Release inputs exclude moving branches and package-registry `latest` versions.
 The candidate bundle manifest binds the aozora commit, distribution archive hashes, adapter hashes, version, and wire schema.
