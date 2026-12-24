@@ -5,8 +5,8 @@ notation).
 
 ## Install
 
-Pre-built binaries are attached to every
-[GitHub Release](https://github.com/P4suta/aozora/releases). Or:
+Pre-built binaries are attached to every [GitHub Release](https://github.com/34dipity/aozora/releases).
+Or:
 
 ```sh
 cargo install aozora-cli --locked
@@ -24,9 +24,7 @@ Every document subcommand takes `-` for stdin. Encoding is auto-detected
 file works untouched; force it with `-E {utf8,sjis}` or
 `AOZORA_ENCODING`.
 
-`aozora --help` lists the commands, `aozora explain <code>` explains a
-diagnostic, and the notation itself is in
-[the specification](https://p4suta.github.io/aozora-notation-spec/).
+`aozora --help` lists the commands, `aozora explain <code>` explains a diagnostic, and the notation itself is in [the specification](https://34dipity.github.io/aozora-notation-spec/).
 
 ## Exit codes
 
@@ -37,10 +35,9 @@ diagnostic, and the notation itself is in
 | `2` | usage error |
 | `3` | an internal-source diagnostic — a parser bug, not bad input |
 
-A reader closing the pipe early (`aozora render … | head`) is exit `0`,
-per [ADR-0029](https://github.com/P4suta/aozora/blob/main/docs/adr/0029-broken-pipe-exit-semantics.md).
+A reader closing the pipe early (`aozora render … | head`) is exit `0`, per [ADR-0029](https://github.com/34dipity/aozora/blob/main/docs/adr/0029-broken-pipe-exit-semantics.md).
 
-Part of the [aozora](https://github.com/P4suta/aozora) workspace.
+Part of the [aozora](https://github.com/34dipity/aozora) workspace.
 Dual-licensed Apache-2.0 OR MIT.
 
-See the [project contacts](https://github.com/P4suta/aozora#contact) for bug reports, feature requests, and private inquiries.
+See the [project contacts](https://github.com/34dipity/aozora#contact) for bug reports, feature requests, and private inquiries.
