@@ -15,9 +15,6 @@ Scaffold a new one with `just new-adr "Short imperative title"`; it lands
 
 New records use decision-based names (`docs/adr/<decision>.md`) with `date:` front matter and no number; numbered records keep their existing names.
 
-The sequence has gaps — `0002` and `0032` are absent. `aozora` was split out
-of [`P4suta/afm`](https://github.com/P4suta/aozora-flavored-markdown), and
-the parser-layer decisions that originated there were renumbered into this
-repo's sequence (afm keeps `NNNN-MOVED.md` stubs pointing here). Gaps are
-expected and never backfilled: `just new-adr` takes the highest number plus
-one, and renumbering an accepted ADR would break the links into it.
+The sequence has gaps — `0002` and `0032` are absent.
+`aozora` was split out of [`34dipity/aozora-flavored-markdown`](https://github.com/34dipity/aozora-flavored-markdown), and the parser-layer decisions that originated there were renumbered into this repo's sequence (afm keeps `NNNN-MOVED.md` stubs pointing here).
+Gaps are expected and never backfilled: `just new-adr` takes the highest number plus one, and renumbering an accepted ADR would break the links into it.
