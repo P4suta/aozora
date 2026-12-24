@@ -89,7 +89,15 @@ gh release verify-asset vX.Y.Z ./aozora-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz -
 gh attestation verify aozora-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo 34dipity/aozora
 ```
 
-Releases up to version 0.5.0 carry the former account name, so write `P4suta/aozora` for them.
+### Provenance of releases up to version 0.5.0
+
+The provenance of these releases carries the former account name and the repository ID `1223338303`.
+Replace the last command with this one for them, and accept the file only when each printed line is that ID:
+
+```sh
+gh attestation verify FILE --repo P4suta/aozora --format json \
+  --jq '.[].verificationResult.signature.certificate.sourceRepositoryIdentifier'
+```
 
 ## Semantic versioning
 

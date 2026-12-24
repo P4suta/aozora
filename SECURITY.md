@@ -70,7 +70,7 @@ Release credentials and verification use these controls:
 - **Build provenance.**
   Release artifacts carry Sigstore-backed SLSA Build L2 provenance.
   Verify it with `gh attestation verify <artifact> --repo 34dipity/aozora`.
-  Releases up to version 0.5.0 carry the former account name, so write `P4suta/aozora` for them.
+  Releases up to version 0.5.0 need [another command](https://github.com/34dipity/aozora/blob/main/docs/contrib/release.md#provenance-of-releases-up-to-version-050).
 - **Continuous self-assessment.**
   [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/34dipity/aozora) checks token permissions, SHA-pinned actions, and dangerous workflows.
   The workflow reports findings to code scanning.

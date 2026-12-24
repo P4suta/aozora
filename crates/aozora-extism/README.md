@@ -16,7 +16,7 @@ sha256sum --check aozora.wasm.sha256
 gh attestation verify aozora.wasm --repo 34dipity/aozora
 ```
 
-Releases up to version 0.5.0 carry the former account name, so write `P4suta/aozora` for them.
+Releases up to version 0.5.0 need [another provenance command](https://github.com/34dipity/aozora/blob/main/docs/contrib/release.md#provenance-of-releases-up-to-version-050).
 
 To build the same artifact from source instead:
 
