@@ -1,10 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
-    "Repository rules layered on the shared P4suta policy, which already covers every manifest Renovate detects.",
+    "Repository rules layered on the shared 34dipity policy, which already covers every manifest Renovate detects.",
     "The Python tools the workflows `pip install` inline (maturin, pytest, mypy, twine) sit in no manifest, so bump those by hand in the workflow files."
   ],
-  "extends": ["github>P4suta/renovate-config"],
+  "extends": ["github>34dipity/renovate-config"],
   "packageRules": [
     {
       "description": "Use the workspace MSRV for crates that declare rust-version.",
