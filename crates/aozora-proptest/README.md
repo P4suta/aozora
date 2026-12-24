@@ -7,5 +7,5 @@ aozora parser.
 release. Reach it through the [`aozora`](https://crates.io/crates/aozora) crate's
 `proptest` feature.
 
-Part of the [aozora](https://github.com/P4suta/aozora) workspace.
+Part of the [aozora](https://github.com/34dipity/aozora) workspace.
 Dual-licensed Apache-2.0 OR MIT.
