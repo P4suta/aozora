@@ -7,6 +7,55 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-21
+
+
+### Added
+
+- Keep undo history and co-edit in a second window ([#765](https://github.com/P4suta/aozora/pull/765)) (#765)
+- Gate releases on rights-filtered works ([#628](https://github.com/P4suta/aozora/pull/628)) (#628)
+- **playground**: Adopt shared Spectrum authoring UI ([#623](https://github.com/P4suta/aozora/pull/623)) (#623)
+
+
+### Build
+
+- **deps**: Update all non-major dependencies ([#713](https://github.com/P4suta/aozora/pull/713)) (#713)
+- **deps**: Bump Rust to 1.99.1 ([#689](https://github.com/P4suta/aozora/pull/689)) (#689)
+- Require item-level lint expectations ([#674](https://github.com/P4suta/aozora/pull/674)) (#674)
+- Integrate compatible Renovate updates ([#757](https://github.com/P4suta/aozora/pull/757)) (#757)
+
+
+### Changed
+
+- Remove ordinary comments across the workspace ([#675](https://github.com/P4suta/aozora/pull/675)) (#675)
+
+
+### Chore
+
+- Retire Docker development environment ([#619](https://github.com/P4suta/aozora/pull/619)) (#619)
+
+
+### Documentation
+
+- Replace the no-reply reporting address ([#760](https://github.com/P4suta/aozora/pull/760)) (#760)
+- Rewrite source docs one sentence per line ([#695](https://github.com/P4suta/aozora/pull/695)) (#695)
+- Generate README and licenses from metadata ([#672](https://github.com/P4suta/aozora/pull/672)) (#672)
+
+
+### Fixed
+
+- Preserve font weight in Gothic text ([#759](https://github.com/P4suta/aozora/pull/759)) (#759)
+- Preserve ruby and upright text boundaries ([#749](https://github.com/P4suta/aozora/pull/749)) (#749)
+- Report failures that the code discards ([#666](https://github.com/P4suta/aozora/pull/666)) (#666)
+- Harden parser and integration boundaries ([#625](https://github.com/P4suta/aozora/pull/625)) (#625)
+- **cli**: Name the aozora crate in error messages ([#665](https://github.com/P4suta/aozora/pull/665)) (#665)
+
+
+### Tests
+
+- Detect notation rule mutations ([#766](https://github.com/P4suta/aozora/pull/766)) (#766)
+
+
 ### Added
 
 - Ship the optional canonical notation stylesheet with the `aozora-wasm` npm package.
